@@ -2,7 +2,7 @@
 
 Open-source macOS menu bar app that shows how much quota is left on your AI coding
 subscriptions, for people with several of them and several accounts of each.
-Website: <https://comux.app>.
+Website: <https://comux.app> (source in `docs/`, put online by `scripts/publish-site.sh`).
 
 > **State of this repository.** There is no release, download or Homebrew cask yet.
 > The code here is an earlier snapshot of Comux in which the app and its targets are
