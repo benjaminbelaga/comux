@@ -25,11 +25,13 @@ Website: <https://comux.app>.
 
 Comux reads Claude, Codex, Gemini, GitHub Copilot, Antigravity, Cursor, AWS Kiro, DeepSeek, Mistral, Amp Code, OpenCode Go, Command Code, Ollama Cloud, Oh My Pi, Grok, Vercel AI Gateway and Alibaba Token Plan directly. Kimi, Z.ai, MiniMax and AWS Bedrock currently need llm-router, a separate tool that is not public.
 
-Featuring full **MacBook Touch Bar integration** with persistent, centered multi-provider quota gauges, **MacBook Notch Live Activity**, **Multi-Account Switching**, and Raycast-style **User Extensions**.
+Featuring full **MacBook Touch Bar integration** with persistent, centered multi-provider quota gauges, **MacBook Notch Live Activity**, **multiple accounts per provider**, and Raycast-style **User Extensions**.
 
-### Multi-Account Switching & Multi-Window Quotas
+### Multiple Accounts & Multi-Window Quotas
 
-Comux supports seamless **Multi-Account Switching** for providers that support multiple logins (e.g. personal, work, client accounts). Configure multiple accounts in **Settings > Providers**, and switch between them from the account catalogue or provider row menu.
+Comux can keep several accounts of one provider (personal, work, client). Add them
+in **Settings > Providers** and choose which one Comux displays. Choosing an
+account here does **not** change the login your terminals use.
 
 Each provider displays separate progress bars for multiple quota windows—for example, tracking your **5-hour session quota** and **7-day weekly quota** simultaneously with dedicated countdown timers.
 
@@ -42,8 +44,8 @@ Every quota is tracked in real time and color-coded based on remaining capacity:
 | Remaining | Status | Color | Description |
 |-----------|--------|-------|-------------|
 | > 50% | Healthy | Blue / Green | Ample quota available |
-| 20-50% | Warning | Yellow / Amber | Approaching usage threshold or accelerated burn rate |
-| < 20% | Critical | Red | Low quota remaining; alerts triggered |
+| 20-50% | Warning | Yellow / Amber | Approaching the limit; a notification is sent when the status changes to this |
+| < 20% | Critical | Red | Low quota remaining; a notification is sent when the status changes to this |
 | 0% | Depleted | Gray | Quota exhausted |
 
 ## Features
@@ -55,13 +57,13 @@ Every quota is tracked in real time and color-coded based on remaining capacity:
 - **Automatic Adaptation** - System theme follows your macOS appearance; Christmas auto-enables during the holiday season
 - **Visual Status Indicators** - Color-coded progress bars (green/yellow/red) show quota health
 - **System Notifications** - Get alerted when quota status changes to warning or critical
-- **Touch Bar Integration** - Persistent MacBook Touch Bar widget with real-time multi-provider gauges, progress bars, and an interactive pixel mascot ([learn more](#touch-bar-integration))
+- **Touch Bar Integration** - Persistent MacBook Touch Bar widget with real-time multi-provider gauges, and progress bars ([learn more](#touch-bar-integration))
 - **Notify! iPhone Publishing** - Push quota state to your iPhone via [Notify!](https://getnotifyapp.com) on three surfaces: a Lock Screen Live Activity showing up to six quota windows, a Home Screen widget carrying that same content but staying put, and a Lock Screen widget gauge for one chosen quota (off by default, see below)
 - **Auto-Refresh** - Automatically updates quotas at configurable intervals
 - **Keyboard Shortcuts** - Quick access with `⌘D` (Dashboard) and `⌘R` (Refresh)
 
 > [!TIP]
-> You can also enable **Burn Rate Warnings** in **Settings > General** to trigger alerts based on your real-time consumption velocity against remaining time rather than fixed percentage cutoffs.
+> You can also enable **Burn Rate Warnings** in **Settings > General** to colour a quota as a warning on screen when you are using it faster than its window allows. It does not send a notification.
 
 ## Touch Bar Integration
 
@@ -108,14 +110,10 @@ Comux can render Claude Code's session and quota state directly in your MacBook 
   - [GitHub Copilot](https://github.com/features/copilot) - Billing API or Internal Copilot API mode
   - [Antigravity](https://antigravity.google) - Auto-detected when running locally
   - [Cursor](https://cursor.com) - Auto-detected via local SQLite DB and usage API
-  - [AWS Bedrock](https://aws.amazon.com/bedrock/) - AWS SSO profile or IAM credentials
   - [AWS Kiro](https://kiro.dev) - `kiro-cli` via `uv tool install kiro-cli`
-  - [Kimi](https://www.kimi.com/code/console) - `kimi` CLI mode (recommended) or API cookie mode
   - [DeepSeek](https://www.deepseek.com) - API key configured in Settings
   - [Mistral](https://mistral.ai) - Backed by Vibe session logs
-  - [MiniMax](https://www.minimax.io) - Coding Plan API key (International / China)
   - [Alibaba Coding Plan](https://bailian.console.aliyun.com) - Model Studio API key or browser cookie
-  - [Z.ai](https://z.ai/subscribe) - Configure Claude Code with GLM Coding Plan endpoint
   - [Amp Code](https://ampcode.com) - Auto-detected when `amp` CLI is installed
   - [OpenCode Go](https://opencode.ai/go) - Local SQLite DB or Zen API key
   - [Oh My Pi](https://omp.sh) - Aggregates account usage via `omp usage --json`
@@ -124,15 +122,10 @@ Comux can render Claude Code's session and quota state directly in your MacBook 
   - [Vercel](https://vercel.com) - Token-based quota tracking
   - [Custom Extensions](docs/features/extensions.md) - Drop custom scripts into `~/.claudebar/extensions/`
 
+Kimi, Z.ai, MiniMax and AWS Bedrock cannot be set up on their own in this
+snapshot: they appear only through llm-router, which is not public.
+
 ### Provider Setup Guides
-
-<details>
-<summary><strong>Kimi Setup</strong></summary>
-
-Kimi supports two probe modes, configurable in **Settings > Kimi Configuration**:
-- **CLI Mode (Recommended)**: Launches interactive `kimi` and executes `/usage`. Requires `uv tool install kimi-cli` or `pip install kimi-cli`. No Full Disk Access required.
-- **API Mode**: Calls Kimi Connect-RPC directly using browser cookie auth. Requires **Full Disk Access** for Cortex in **System Settings > Privacy & Security > Full Disk Access** (or set `KIMI_AUTH_TOKEN`).
-</details>
 
 <details>
 <summary><strong>AWS Kiro Setup</strong></summary>
@@ -140,14 +133,6 @@ Kimi supports two probe modes, configurable in **Settings > Kimi Configuration**
 Kiro monitors AWS Kiro (formerly CodeWhisperer) usage via `kiro-cli`.
 - **Install**: `uv tool install kiro-cli` or `pip install kiro-cli`
 - **Authenticate**: Run `kiro-cli` and complete the login prompt (or use Kiro IDE).
-</details>
-
-<details>
-<summary><strong>AWS Bedrock Setup</strong></summary>
-
-Monitors daily spend, token counts, and per-model breakdowns via CloudWatch.
-- Configure AWS SSO profile or environment variables in **Settings > Bedrock**.
-- Select target inference regions (e.g. `us-east-1`, `us-west-2`).
 </details>
 
 <details>

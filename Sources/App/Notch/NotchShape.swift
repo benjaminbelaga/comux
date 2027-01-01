@@ -3,9 +3,9 @@ import SwiftUI
 /// The notch silhouette: concave flares at the top where it meets the menu bar,
 /// convex corners at the bottom where it hangs into the desktop.
 ///
-/// Adapted from boring.notch's `NotchShape`, itself descended from
-/// MrKai77/DynamicNotchKit. Both radii are animatable, so the corners round out
-/// as the notch grows — that easing is most of what sells the morph.
+/// From `NotchShape` in DynamicNotchKit (https://github.com/MrKai77/DynamicNotchKit),
+/// MIT License, Copyright (c) 2025 Kai Azim; see `THIRD-PARTY-NOTICES.md`.
+/// Both radii are animatable, so the corners round out as the notch grows.
 ///
 /// The path spans the whole rect, with the body inset by `topCornerRadius` on
 /// each side to leave room for the flares.

@@ -10,8 +10,8 @@ Cortex follows a **layered architecture** with clear separation of concerns:
 - **Infrastructure Layer** - Technical implementations (CLI, network, storage)
 - **App Layer** - SwiftUI views that consume domain directly
 
-The key UI principle is **QuotaMonitor as the in-process state owner**. In the
-YOYAKU distribution, `llm-router` is the upstream quota/catalog/routing SSOT for
+The key UI principle is **QuotaMonitor as the in-process state owner**. In
+router mode, `llm-router` is the upstream quota/catalog/routing SSOT for
 Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
 
 ## Architecture Diagram
@@ -51,7 +51,7 @@ Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
 │  ├── isSyncing: Bool                                                │
 │  └── refresh() async throws -> UsageSnapshot                        │
 │                                                                      │
-│  RouterBackedProvider - first-class YOYAKU quota provider           │
+│  RouterBackedProvider - first-class router quota provider           │
 │  ├── one instance per stable Cortex provider ID                  │
 │  ├── MultiAccountProvider roster from llm-router aliases            │
 │  └── account warnings do not erase healthy account capacity         │
@@ -75,7 +75,7 @@ Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     INFRASTRUCTURE LAYER                             │
 │                                                                      │
-│  YOYAKU quota snapshot adapter                                      │
+│  Router quota snapshot adapter                                      │
 │  ├── LLMRouterSnapshotClient - `status --format json-v2`            │
 │  ├── validates schema version + normalized 0...1 fractions          │
 │  ├── coalesces concurrent consumers into one subprocess             │
@@ -160,7 +160,7 @@ public final class QuotaMonitor {
 }
 ```
 
-For the YOYAKU routing catalog, the authority boundary is:
+For the router catalog, the authority boundary is:
 
 ```
 provider APIs / credential CLIs

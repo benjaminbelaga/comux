@@ -28,15 +28,19 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar">
 <a class="brand" href="#main"><img src="assets/img/icon-128.png" width="28" height="28" alt="">Comux</a>
-<nav aria-label="Sections"><a href="#accounts">Accounts</a><a href="#screens">Screens</a><a href="#differences">ClaudeBar</a><a href="#privacy">Source</a></nav>
+<nav aria-label="Sections"><a href="#screens">Screens</a><a href="#differences">ClaudeBar</a><a href="#accounts">Accounts</a><a href="#detail">Detail</a><a href="#providers">Providers</a><a href="#privacy">Privacy</a><a href="https://github.com/benjaminbelaga/comux">GitHub</a></nav>
 <a class="btn small" href="#get">Get it</a>
 </div></header>
 <main id="main" tabindex="-1">
 <div class="hero wrap">
+<div class="intro"><div>
 <h1>Your AI coding accounts, <span>side by side.</span></h1>
 <p class="sub">Comux is an open-source macOS menu bar app that shows how much quota is left on your AI coding subscriptions. It is made for people with several of them, and several accounts of each.</p>
 <p class="actions"><a class="btn" href="https://github.com/benjaminbelaga/comux">View the source on GitHub</a><a href="#differences">How it differs from ClaudeBar</a></p>
 <p class="status">No download yet: today you build it yourself. <a href="#get">What that takes</a></p>
+</div>
+<figure class="mock"><div role="img" aria-label="Drawing of Comux in the macOS menu bar, showing three providers, with its menu open on an example Claude account: 82 percent of the session and 64 percent of the week left."><div aria-hidden="true"><div class="mbar"><span>CL 82%</span><span>CX 74%</span><span>OC 67%</span><time>9:41</time></div><div class="menu"><p class="menu-h"><strong>Comux</strong><span class="state">Healthy</span></p><p class="pills"><span class="on">Claude</span><span>Codex</span><span>OpenCode Go</span></p><p class="who">Account: <b>personal</b></p><div class="cards"><div class="card ok"><span>Session</span><b>82%</b><i style="--v:82%"></i><small>Resets in 3h 40</small></div><div class="card ok"><span>Weekly</span><b>64%</b><i style="--v:64%"></i><small>Resets in 4d 6h</small></div></div><p class="menu-a"><span>Open dashboard</span><span>Refresh</span></p></div></div></div><figcaption>Simplified drawing of the menu bar item and its menu, with example data. Not a screenshot.</figcaption></figure>
+</div>
 <figure class="bridge">
 <input type="radio" name="order" id="by-provider" checked>
 <label for="by-provider">By provider</label>
@@ -64,18 +68,18 @@
 <li class="ch" style="--n:0">
   <span class="ch-p">Claude</span><span class="ch-a">studio</span>
   <span class="m empty"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:0%"></i></span><span class="m-val">0%<span class="vh"> left, empty</span></span></span>
-  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:23%"></i></span><span class="m-val">23%<span class="vh"> left, low</span></span></span>
+  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:23%"></i></span><span class="m-val">23%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
   <span class="ch-r"><span class="vh">5-hour window resets in </span>26m</span>
 </li>
 <li class="ch" style="--n:3">
   <span class="ch-p">Codex</span><span class="ch-a">personal</span>
   <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:74%"></i></span><span class="m-val">74%<span class="vh"> left, healthy</span></span></span>
-  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:48%"></i></span><span class="m-val">48%<span class="vh"> left, low</span></span></span>
+  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:48%"></i></span><span class="m-val">48%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
   <span class="ch-r"><span class="vh">5-hour window resets in </span>2h 05</span>
 </li>
 <li class="ch" style="--n:5">
   <span class="ch-p">Codex</span><span class="ch-a">work</span>
-  <span class="m warn"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:41%"></i></span><span class="m-val">41%<span class="vh"> left, low</span></span></span>
+  <span class="m warn"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:41%"></i></span><span class="m-val">41%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
   <span class="m crit"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:9%"></i></span><span class="m-val">9%<b aria-hidden="true">!</b><span class="vh"> left, critical</span></span></span>
   <span class="ch-r"><span class="vh">5-hour window resets in </span>3h 18</span>
 </li>
@@ -93,69 +97,28 @@
 </li>
 <li class="ch" style="--n:4">
   <span class="ch-p">Command Code</span><span class="ch-a">personal</span>
-  <span class="m warn"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:35%"></i></span><span class="m-val">35%<span class="vh"> left, low</span></span></span>
+  <span class="m warn"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:35%"></i></span><span class="m-val">35%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
   <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:72%"></i></span><span class="m-val">72%<span class="vh"> left, healthy</span></span></span>
   <span class="ch-r"><span class="vh">5-hour window resets in </span>2h 31</span>
 </li>
 <li class="ch" style="--n:7">
   <span class="ch-p">Command Code</span><span class="ch-a">team</span>
   <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:58%"></i></span><span class="m-val">58%<span class="vh"> left, healthy</span></span></span>
-  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:34%"></i></span><span class="m-val">34%<span class="vh"> left, low</span></span></span>
+  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:34%"></i></span><span class="m-val">34%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
   <span class="ch-r"><span class="vh">5-hour window resets in </span>4h 02</span>
 </li>
 </ul>
-<figcaption>Illustration with invented accounts and figures, not a screenshot. Bars show what is left.</figcaption>
+<figcaption>Illustration with invented accounts and figures, not a screenshot. Bars show what is left: ↓ low, ! critical, dashed outline empty.</figcaption>
 </figure>
 </div>
-<section id="accounts" aria-labelledby="accounts-h">
-<div class="wrap grid"><p class="label">Accounts</p><div class="body"><h2 id="accounts-h">Two logins of the same provider stay two rows.</h2>
-
-<p class="lead">If you pay for a personal, a work and a client subscription, one number per provider is not enough. Each account keeps its own windows, percentages and reset times.</p>
-<dl class="pts">
-<div><dt>Isolated logins</dt><dd>Add several Claude or Codex logins, each with its own profile folder. Signing in to one does not sign you out of another.</dd></div>
-<div><dt>Several keys</dt><dd>OpenCode Go, Command Code, Ollama Cloud and Alibaba Token Plan take more than one account too.</dd></div>
-<div><dt>Several windows</dt><dd>Where the provider reports them, you see the 5-hour, weekly and monthly windows separately, each with its countdown.</dd></div>
-</dl>
-</div></div></section>
 <section id="screens" aria-labelledby="screens-h">
 <div class="wrap grid"><p class="label">Screens</p><div class="body"><h2 id="screens-h">The app, with invented accounts.</h2>
 
 <p class="lead">These are pictures of the current development build, drawn from test data. Its interface is partly in French, and these views are <strong>not in the public code yet</strong>.</p>
-<figure class="shot"><img src="assets/img/accounts-card.webp" width="1016" height="500" loading="lazy" alt="Comux Claude card listing accounts named design, studio, support, editor and lab, each with its weekly quota left, reset time and a button to use it. Labels are in French.">
-<figcaption><strong>Several Claude accounts at once.</strong> Quota left over 7 days, when each one comes back, and which to use first (“À utiliser d’abord”). The buttons switch accounts through a private companion script.</figcaption></figure>
-<div class="pair">
-<figure class="shot"><img src="assets/img/accounts-calendar.webp" width="1016" height="895" loading="lazy" alt="Comux Claude calendar: one line per account with its next renewal date, countdown and percentage remaining. Labels are in French.">
-<figcaption><strong>The same accounts as a calendar.</strong> Next renewal, countdown and what is left on each.</figcaption></figure>
-<figure class="shot"><img src="assets/img/settings-general.webp" width="1008" height="906" loading="lazy" alt="Comux General settings: switches for the overview, daily usage, exact reset time, notch activity, Touch Bar and usage rate warning with thresholds from 1.2x to 3x.">
-<figcaption><strong>What you want shown.</strong> Switch modules on or off and choose how early a burn-rate warning fires.</figcaption></figure>
-</div>
-</div></div></section>
-<section id="detail" aria-labelledby="detail-h">
-<div class="wrap grid"><p class="label">Detail</p><div class="body"><h2 id="detail-h">Made to be turned up.</h2>
-
-<p class="lead">Comux is for people who want more on screen and want to decide what that is. All of this is in the public code; several items are shared with ClaudeBar.</p>
-<ul class="rows">
-<li><b>Menu bar</b> <span>Up to three providers, percentage or time left, a second window under the first, stacked text size.</span></li>
-<li><b>Window</b> <span>A resizable dashboard beside the popover, with a 7-day reset timeline per provider.</span></li>
-<li><b>Warnings</b> <span>Notifications when a quota degrades, or when you are spending it faster than it refills.</span></li>
-<li><b>Looks</b> <span>Light, dark, system, terminal and seasonal themes; your iTerm2 colours in one click or any <code>.itermcolors</code> file.</span></li>
-<li><b>Hardware</b> <span>Gauges on the Touch Bar, live activity in the notch, and on iPhone through <a href="https://getnotifyapp.com">Notify!</a>.</span></li>
-<li><b>Scripting</b> <span><code>cortex://</code> links, a <code>status.json</code> export and your own <a href="https://github.com/benjaminbelaga/comux/blob/main/docs/features/extensions.md">script extensions</a>.</span></li>
-</ul>
-</div></div></section>
-<section id="providers" aria-labelledby="providers-h">
-<div class="wrap grid"><p class="label">Providers</p><div class="body"><h2 id="providers-h">What the public code reads.</h2>
-
-<p class="lead">Directly: Claude, Codex, Gemini, GitHub Copilot, Antigravity, Cursor, AWS Kiro, DeepSeek, Mistral, Amp Code, OpenCode Go, Command Code, Ollama Cloud, Oh My Pi, Grok, Vercel AI Gateway and Alibaba Token Plan.</p>
-<p>Kimi, Z.ai, MiniMax and AWS Bedrock currently need llm-router, a separate tool that is not public. What each provider reports differs: not all of them have session and weekly windows.</p>
-</div></div></section>
-<section id="privacy" aria-labelledby="privacy-h">
-<div class="wrap grid"><p class="label">Privacy and source</p><div class="body"><h2 id="privacy-h">Read the code that touches your logins.</h2>
-
-<p class="lead">Keys you add to Comux go into the macOS Keychain. Quotas are read from the providers’ own tools, files and APIs on your Mac. We found no analytics library in the code.</p>
-<p>One optional feature sends data elsewhere: if you turn on Notify!, provider names, window labels and percentages go to that service. Script extensions do whatever their script does, so read one before you add it.</p>
-<p>This website loads nothing from other sites and runs no JavaScript.</p>
-<p><a href="https://github.com/benjaminbelaga/comux">Browse the source</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a></p>
+<figure class="shot"><div class="frame" tabindex="0" role="group" aria-label="Screen capture, scrolls sideways on narrow screens"><img src="assets/img/accounts-card.webp" width="508" height="351" loading="lazy" alt="Comux Claude card with seven example accounts named design, studio, support, editor, lab, webmaster and office: weekly quota left, reset time and a button to choose each. Labels are in French."></div>
+<figcaption><strong>Several Claude accounts at once.</strong> Quota left over 7 days, when each one comes back, and which to use first (“À utiliser d’abord”). The buttons switch accounts through a private companion script. <a href="assets/img/accounts-card.webp">Open full size</a></figcaption></figure>
+<figure class="shot"><div class="frame" tabindex="0" role="group" aria-label="Screen capture, scrolls sideways on narrow screens"><img src="assets/img/accounts-calendar.webp" width="508" height="555" loading="lazy" alt="Comux Claude calendar: seven example accounts, each with its next renewal date, countdown and percentage remaining. Labels are in French."></div>
+<figcaption><strong>The same accounts as a calendar.</strong> Next renewal, countdown and what is left on each. <a href="assets/img/accounts-calendar.webp">Open full size</a></figcaption></figure>
 </div></div></section>
 <section id="differences" aria-labelledby="differences-h">
 <div class="wrap grid"><p class="label">Comux and ClaudeBar</p><div class="body"><h2 id="differences-h">Comux started from ClaudeBar.</h2>
@@ -179,13 +142,53 @@
 <tr><th scope="row">Install without building</th><td data-label="ClaudeBar 0.5.44">Signed and notarized download, Homebrew cask</td><td data-label="Comux">No release yet: source only</td></tr>
 <tr><th scope="row">Built-in providers</th><td data-label="ClaudeBar 0.5.44">36, per its README</td><td data-label="Comux">17 read directly, 4 more only through a separate router that is not public</td></tr>
 <tr><th scope="row">Choose which Claude or Codex login new terminals use</th><td data-label="ClaudeBar 0.5.44">Yes, and it can switch when one runs low</td><td data-label="Comux">Not in the public code; the development build switches Claude only, through a private script</td></tr>
-<tr><th scope="row">Alerts</th><td data-label="ClaudeBar 0.5.44">Custom percentages, signed-out login, run-out forecast, webhooks</td><td data-label="Comux">Quota status changes and burn rate</td></tr>
+<tr><th scope="row">Managing several logins</th><td data-label="ClaudeBar 0.5.44">Pause one account; total left across logins</td><td data-label="Comux">Neither found</td></tr>
+<tr><th scope="row">Adding a provider without a script</th><td data-label="ClaudeBar 0.5.44">Custom provider from the app or a JSON file</td><td data-label="Comux">Script extensions only</td></tr>
+<tr><th scope="row">Alerts</th><td data-label="ClaudeBar 0.5.44">Custom percentages, signed-out login, run-out forecast, webhooks</td><td data-label="Comux">Quota status changes</td></tr>
+<tr><th scope="row">Built-in themes</th><td data-label="ClaudeBar 0.5.44">Eight, including Pop, Platformer and Liquid Glass</td><td data-label="Comux">Six; both import terminal themes</td></tr>
 <tr><th scope="row">Usage history</th><td data-label="ClaudeBar 0.5.44">30-day charts, year heatmap, model mix, per project, recap export, leaderboard</td><td data-label="Comux">Daily cost, token and time cards</td></tr>
 <tr><th scope="row">Other tools reading your quotas</th><td data-label="ClaudeBar 0.5.44">Local read-only API and MCP server</td><td data-label="Comux">A <code>status.json</code> export</td></tr>
 <tr><th scope="row">Prices of the newest models</th><td data-label="ClaudeBar 0.5.44">Updated</td><td data-label="Comux">Price table stops at Opus 4.6, Sonnet 4.6 and Haiku 4.5</td></tr>
 <tr><th scope="row">Language and documentation</th><td data-label="ClaudeBar 0.5.44">English, a page per feature and provider</td><td data-label="Comux">Parts of the interface are in French; fewer pages</td></tr>
 </tbody></table>
 <p class="note">Compared on 1 January 2027 from the documentation and source of both projects, not by running them side by side. “Public code” is in the <a href="https://github.com/benjaminbelaga/comux">Comux repository</a> today; “not published yet” exists only in the maintainer’s development build. Found a mistake? <a href="https://github.com/benjaminbelaga/comux/issues">Open an issue</a>.</p>
+</div></div></section>
+<section id="accounts" aria-labelledby="accounts-h">
+<div class="wrap grid"><p class="label">Accounts</p><div class="body"><h2 id="accounts-h">Two logins of the same provider stay two rows.</h2>
+
+<p class="lead">If you pay for a personal, a work and a client subscription, one number per provider is not enough. Each account keeps its own windows, percentages and reset times.</p>
+<dl class="pts">
+<div><dt>Isolated logins</dt><dd>Add several Claude or Codex logins, each with its own profile folder. Signing in to one does not sign you out of another.</dd></div>
+<div><dt>Several keys</dt><dd>OpenCode Go, Command Code and Ollama Cloud take more than one key too.</dd></div>
+<div><dt>Several windows</dt><dd>Where the provider reports them, you see the 5-hour, weekly and monthly windows separately, each with its countdown.</dd></div>
+</dl>
+</div></div></section>
+<section id="detail" aria-labelledby="detail-h">
+<div class="wrap grid"><p class="label">Detail</p><div class="body"><h2 id="detail-h">Made to be turned up.</h2>
+
+<p class="lead">Comux is for people who want more on screen and want to decide what that is. All of this is in the public code; several items are shared with ClaudeBar.</p>
+<ul class="rows">
+<li><b>Menu bar</b> <span>Up to three providers, percentage or time left, a second window under the first, stacked text size.</span></li>
+<li><b>Window</b> <span>A resizable dashboard beside the popover, with a 7-day reset timeline per provider.</span></li>
+<li><b>Warnings</b> <span>A notification when a quota drops into warning or critical.</span></li>
+<li><b>Looks</b> <span>Light, dark, system, terminal and seasonal themes; your iTerm2 colours in one click or any <code>.itermcolors</code> file.</span></li>
+<li><b>Hardware</b> <span>Gauges on the Touch Bar, live activity in the notch, and on iPhone through <a href="https://getnotifyapp.com">Notify!</a>.</span></li>
+<li><b>Scripting</b> <span><code>cortex://</code> links, a <code>status.json</code> export and your own <a href="https://github.com/benjaminbelaga/comux/blob/main/docs/features/extensions.md">script extensions</a>.</span></li>
+</ul>
+</div></div></section>
+<section id="providers" aria-labelledby="providers-h">
+<div class="wrap grid"><p class="label">Providers</p><div class="body"><h2 id="providers-h">What the public code reads.</h2>
+
+<p class="lead">Directly: Claude, Codex, Gemini, GitHub Copilot, Antigravity, Cursor, AWS Kiro, DeepSeek, Mistral, Amp Code, OpenCode Go, Command Code, Ollama Cloud, Oh My Pi, Grok, Vercel AI Gateway and Alibaba Token Plan.</p>
+<p>Kimi, Z.ai, MiniMax and AWS Bedrock currently need llm-router, a separate tool that is not public. What each provider reports differs: not all of them have session and weekly windows.</p>
+</div></div></section>
+<section id="privacy" aria-labelledby="privacy-h">
+<div class="wrap grid"><p class="label">Privacy and source</p><div class="body"><h2 id="privacy-h">Read the code that touches your logins.</h2>
+
+<p class="lead">Keys you add to Comux go into the macOS Keychain. Quotas are read from the providers’ own tools, files and APIs on your Mac. We found no analytics library in the code.</p>
+<p>One optional feature sends data elsewhere: if you turn on Notify!, provider names, window labels and percentages go to that service. Script extensions do whatever their script does, so read one before you add it.</p>
+<p>This website loads nothing from other sites and runs no JavaScript.</p>
+<p><a href="https://github.com/benjaminbelaga/comux">Browse the source</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a></p>
 </div></div></section>
 <section id="get" aria-labelledby="get-h">
 <div class="wrap grid"><p class="label">Get it</p><div class="body"><h2 id="get-h">Source today. No download yet.</h2>

@@ -1,4 +1,4 @@
-name: Deploy Coremux landing page to GitHub Pages
+name: Deploy Comux landing page to GitHub Pages
 
 on:
   push:
@@ -30,8 +30,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Only the website is published: the rest of docs/ is repository documentation.
+      - name: Stage the site
+        run: |
+          mkdir _site
+          cp -R docs/index.html docs/assets docs/CNAME docs/robots.txt docs/sitemap.xml docs/appcast.xml _site/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
