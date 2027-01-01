@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
   id-token: write
   attestations: write
 
@@ -34,7 +33,7 @@ jobs:
     timeout-minutes: 90
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://comux.app/
 
     steps:
       - name: Checkout the release commit
@@ -346,17 +345,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v4
-
-      - name: Upload appcast to Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-
-      - name: Deploy appcast to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish the site with the new appcast
+        run: scripts/publish-site.sh --ref "${{ steps.release.outputs.resolved_sha }}" --appcast docs/appcast.xml
 
       - name: Clean temporary Sparkle key
         if: always()

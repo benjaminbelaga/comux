@@ -8,12 +8,10 @@ confuse:
 | "Usage & theoretical spend" (24 h / 7 d) | `llm-router` snapshot (`usage.24h`) | **routed traffic only** — what passed through llm-router |
 | Local usage ledger | `~/.claudebar/usage/ledger.json` | **every session on this Mac** (Claude Code, Codex, OpenCode, tmux/cmux) |
 
-The gap is not academic. On 2026-09-25 the router reported ≈512 M tokens for
-24 h while the local sources showed **≈6.06 B** (Claude 520 M + Codex 395 M +
-OpenCode 5.14 B) — the router never sees sessions that do not go through it.
-The first pass at this file reported ≈1.11 B for Claude: that number was itself
-wrong, because the collector summed every streamed `usage` block without
-de-duplicating them (audit V2-01). The 520 M figure is the de-duplicated one.
+The gap can be large: the router never sees sessions that do not go through it,
+so the local total may be many times the routed one. The collector also has to
+de-duplicate streamed `usage` blocks (audit V2-01), or Claude usage is counted
+more than once.
 
 ## Schema v2 (audit V2, lot A)
 
@@ -97,7 +95,7 @@ last stored day is not the last 24 h, T09 unknown cost is `unavailable` — not
 ## Honesty rules baked in
 
 - **Cache reads are counted and labelled separately.** They dominate the
-  volume (≈97 % of a Claude day), so a bare "tokens" headline without the split
+  volume, so a bare "tokens" headline without the split
   would be misleading — the card computes the share **on the displayed window**
   instead of printing a hardcoded constant.
 - **`cost.kind` distinguishes a declared price from an unavailable one**
@@ -129,24 +127,19 @@ fictional total produced (subtracting would silently buy back budget). An empty
 
 ## What the collection must NOT do
 
-Measured on 2026-09-27 (`opencode.db` at 28.4 GB, 6.93 M pages, 4.78 M of them
-free):
+`opencode.db` can grow to many gigabytes, much of it free pages:
 
 - **Never `SELECT` without filtering in SQL.** A bare
   `SELECT time_created, data FROM message WHERE time_created >= ?` makes SQLite
-  materialize the matching rows before Python skips the non-assistant ones; at
-  this size the fetch was observed collapsing with `unable to open database
-  file`, and it re-read ≈4.5 k assistant rows per run to keep ≈2.4 k. The role
+  materialize the matching rows before Python skips the non-assistant ones; on a
+  large file the fetch can fail with `unable to open database file`. The role
   lives under `data.role` (JSON), so `json_extract(data, '$.role') = 'assistant'`
   (plus a cheap `data LIKE '%"tokens"%'` pre-narrow) is the contract-visible
   filter. A run now counts exactly the assistant rows.
-- **Never copy the database.** It has outgrown ordinary copy headroom: a plain
-  `cp` overflowed a 15-minute budget, and a 64 MiB file slice does not parse as
-  a standalone database, so "shrink it locally first" is not a shortcut.
-- **Reclaim with the owner's tooling.** 19.6 GB of that file is free pages
-  (`freelist_count`); compaction belongs to OpenCode's own maintenance, not to
-  Cortex — the collector only reads.
-
+- **Never copy the database.** It can outgrow ordinary copy headroom, and a
+  file slice does not parse as a standalone database.
+- **Reclaim with the owner's tooling.** Compacting free pages belongs to
+  OpenCode's own maintenance, not to Cortex: the collector only reads.
 
 ## In-app surface
 
