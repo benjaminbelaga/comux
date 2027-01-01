@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Comux: AI quota monitor for people with several accounts</title>
+<meta name="description" content="Open-source macOS menu bar app showing the quota left on your AI coding subscriptions, account by account. Built on ClaudeBar.">
+<link rel="canonical" href="https://comux.app/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#11191B" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F1F4F2" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://comux.app/">
+<meta property="og:title" content="Comux: AI quota monitor for people with several accounts">
+<meta property="og:description" content="Open-source macOS menu bar app showing the quota left on your AI coding subscriptions, account by account. Built on ClaudeBar.">
+<meta property="og:image" content="https://comux.app/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Comux: your AI coding accounts, side by side, drawn as a row of quota meters with invented accounts.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="#main"><img src="assets/img/icon-128.png" width="28" height="28" alt="">Comux</a>
+<nav aria-label="Sections"><a href="#screens">Screens</a><a href="#differences">ClaudeBar</a><a href="#accounts">Accounts</a><a href="#detail">Detail</a><a href="#providers">Providers</a><a href="#privacy">Privacy</a><a href="https://github.com/benjaminbelaga/comux">GitHub</a></nav>
+<a class="btn small" href="#get">Get it</a>
+</div></header>
+<main id="main" tabindex="-1">
+<div class="hero wrap">
+<div class="intro"><div>
+<h1>Your AI coding accounts, <span>side by side.</span></h1>
+<p class="sub">Comux is an open-source macOS menu bar app that shows how much quota is left on your AI coding subscriptions. It is made for people with several of them, and several accounts of each.</p>
+<p class="actions"><a class="btn" href="https://github.com/benjaminbelaga/comux">View the source on GitHub</a><a href="#differences">How it differs from ClaudeBar</a></p>
+<p class="status">No download yet: today you build it yourself. <a href="#get">What that takes</a></p>
+</div>
+<figure class="mock"><div role="img" aria-label="Drawing of Comux in the macOS menu bar, showing three providers, with its menu open on an example Claude account: 82 percent of the session and 64 percent of the week left."><div aria-hidden="true"><div class="mbar"><span>CL 82%</span><span>CX 74%</span><span>OC 67%</span><time>9:41</time></div><div class="menu"><p class="menu-h"><strong>Comux</strong><span class="state">Healthy</span></p><p class="pills"><span class="on">Claude</span><span>Codex</span><span>OpenCode Go</span></p><p class="who">Account: <b>personal</b></p><div class="cards"><div class="card ok"><span>Session</span><b>82%</b><i style="--v:82%"></i><small>Resets in 3h 40</small></div><div class="card ok"><span>Weekly</span><b>64%</b><i style="--v:64%"></i><small>Resets in 4d 6h</small></div></div><p class="menu-a"><span>Open dashboard</span><span>Refresh</span></p></div></div></div><figcaption>Simplified drawing of the menu bar item and its menu, with example data. Not a screenshot.</figcaption></figure>
+</div>
+<figure class="bridge">
+<input type="radio" name="order" id="by-provider" checked>
+<label for="by-provider">By provider</label>
+<input type="radio" name="order" id="by-reset">
+<label for="by-reset">By next reset</label>
+<ul aria-label="Quota left on ten example accounts">
+<li class="ch" style="--n:6">
+  <span class="ch-p">Claude</span><span class="ch-a">personal</span>
+  <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:82%"></i></span><span class="m-val">82%<span class="vh"> left, healthy</span></span></span>
+  <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:64%"></i></span><span class="m-val">64%<span class="vh"> left, healthy</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>3h 40</span>
+</li>
+<li class="ch" style="--n:2">
+  <span class="ch-p">Claude</span><span class="ch-a">work</span>
+  <span class="m crit"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:18%"></i></span><span class="m-val">18%<b aria-hidden="true">!</b><span class="vh"> left, critical</span></span></span>
+  <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:62%"></i></span><span class="m-val">62%<span class="vh"> left, healthy</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>1h 12</span>
+</li>
+<li class="ch" style="--n:9">
+  <span class="ch-p">Claude</span><span class="ch-a">client</span>
+  <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:96%"></i></span><span class="m-val">96%<span class="vh"> left, healthy</span></span></span>
+  <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:91%"></i></span><span class="m-val">91%<span class="vh"> left, healthy</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>4h 55</span>
+</li>
+<li class="ch" style="--n:0">
+  <span class="ch-p">Claude</span><span class="ch-a">studio</span>
+  <span class="m empty"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:0%"></i></span><span class="m-val">0%<span class="vh"> left, empty</span></span></span>
+  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:23%"></i></span><span class="m-val">23%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>26m</span>
+</li>
+<li class="ch" style="--n:3">
+  <span class="ch-p">Codex</span><span class="ch-a">personal</span>
+  <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:74%"></i></span><span class="m-val">74%<span class="vh"> left, healthy</span></span></span>
+  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:48%"></i></span><span class="m-val">48%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>2h 05</span>
+</li>
+<li class="ch" style="--n:5">
+  <span class="ch-p">Codex</span><span class="ch-a">work</span>
+  <span class="m warn"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:41%"></i></span><span class="m-val">41%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
+  <span class="m crit"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:9%"></i></span><span class="m-val">9%<b aria-hidden="true">!</b><span class="vh"> left, critical</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>3h 18</span>
+</li>
+<li class="ch" style="--n:1">
+  <span class="ch-p">OpenCode Go</span><span class="ch-a">key 1</span>
+  <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:67%"></i></span><span class="m-val">67%<span class="vh"> left, healthy</span></span></span>
+  <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:55%"></i></span><span class="m-val">55%<span class="vh"> left, healthy</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>51m</span>
+</li>
+<li class="ch" style="--n:8">
+  <span class="ch-p">OpenCode Go</span><span class="ch-a">key 2</span>
+  <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:100%"></i></span><span class="m-val">100%<span class="vh"> left, healthy</span></span></span>
+  <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:88%"></i></span><span class="m-val">88%<span class="vh"> left, healthy</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>4h 48</span>
+</li>
+<li class="ch" style="--n:4">
+  <span class="ch-p">Command Code</span><span class="ch-a">personal</span>
+  <span class="m warn"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:35%"></i></span><span class="m-val">35%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
+  <span class="m ok"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:72%"></i></span><span class="m-val">72%<span class="vh"> left, healthy</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>2h 31</span>
+</li>
+<li class="ch" style="--n:7">
+  <span class="ch-p">Command Code</span><span class="ch-a">team</span>
+  <span class="m ok"><span class="m-name">5h</span><span class="m-bar" aria-hidden="true"><i style="--v:58%"></i></span><span class="m-val">58%<span class="vh"> left, healthy</span></span></span>
+  <span class="m warn"><span class="m-name">week</span><span class="m-bar" aria-hidden="true"><i style="--v:34%"></i></span><span class="m-val">34%<b aria-hidden="true">↓</b><span class="vh"> left, low</span></span></span>
+  <span class="ch-r"><span class="vh">5-hour window resets in </span>4h 02</span>
+</li>
+</ul>
+<figcaption>Illustration with invented accounts and figures, not a screenshot. Bars show what is left: ↓ low, ! critical, dashed outline empty.</figcaption>
+</figure>
+</div>
+<section id="screens" aria-labelledby="screens-h">
+<div class="wrap grid"><p class="label">Screens</p><div class="body"><h2 id="screens-h">The app, with invented accounts.</h2>
+
+<p class="lead">These are pictures of the current development build, drawn from test data. Its interface is partly in French, and these views are <strong>not in the public code yet</strong>.</p>
+<figure class="shot"><div class="frame" tabindex="0" role="group" aria-label="Screen capture, scrolls sideways on narrow screens"><img src="assets/img/accounts-card.webp" width="508" height="351" loading="lazy" alt="Comux Claude card with seven example accounts named design, studio, support, editor, lab, webmaster and office: weekly quota left, reset time and a button to choose each. Labels are in French."></div>
+<figcaption><strong>Several Claude accounts at once.</strong> Quota left over 7 days, when each one comes back, and which to use first (“À utiliser d’abord”). The buttons switch accounts through a private companion script. <a href="assets/img/accounts-card.webp">Open full size</a></figcaption></figure>
+<figure class="shot"><div class="frame" tabindex="0" role="group" aria-label="Screen capture, scrolls sideways on narrow screens"><img src="assets/img/accounts-calendar.webp" width="508" height="555" loading="lazy" alt="Comux Claude calendar: seven example accounts, each with its next renewal date, countdown and percentage remaining. Labels are in French."></div>
+<figcaption><strong>The same accounts as a calendar.</strong> Next renewal, countdown and what is left on each. <a href="assets/img/accounts-calendar.webp">Open full size</a></figcaption></figure>
+</div></div></section>
+<section id="differences" aria-labelledby="differences-h">
+<div class="wrap grid"><p class="label">Comux and ClaudeBar</p><div class="body"><h2 id="differences-h">Comux started from ClaudeBar.</h2>
+
+<p class="lead"><a href="https://github.com/tddworks/ClaudeBar">ClaudeBar</a>, by TDDWorks and its contributors, is the project Comux is built on, and it is very actively developed. <strong>If you have one account of each tool, or want a ready-made download, use ClaudeBar.</strong></p>
+<p>Both handle several accounts, show up to three providers in the menu bar, have an all-providers overview, notch and Touch Bar views, Notify!, session hooks, extensions and terminal themes. The differences are below.</p>
+<table><caption>Where Comux goes further</caption>
+<thead><tr><th scope="col">Feature</th><th scope="col">ClaudeBar 0.5.44</th><th scope="col">Comux</th></tr></thead>
+<tbody>
+<tr><th scope="row">Sessions across several coding tools</th><td data-label="ClaudeBar 0.5.44">Claude Code session hooks</td><td data-label="Comux">Session counts read from local files: Claude, Codex, Kimi, Qwen, OpenCode, Command Code and cmux <span class="tag pub">public code</span></td></tr>
+<tr><th scope="row">Live feed: working, waiting, finished, with a sidebar inside the cmux terminal</th><td data-label="ClaudeBar 0.5.44">Live state for Claude Code sessions</td><td data-label="Comux">One feed for several agents; the sidebar needs <a href="https://github.com/manaflow-ai/cmux">cmux</a> <span class="tag dev">not published yet</span></td></tr>
+<tr><th scope="row">A 7-day timeline of resets for a provider</th><td data-label="ClaudeBar 0.5.44">Not found in its documentation</td><td data-label="Comux">Yes <span class="tag pub">public code</span></td></tr>
+<tr><th scope="row">Copy the colours of your current iTerm2 profile</th><td data-label="ClaudeBar 0.5.44">Imports an <code>.itermcolors</code> file</td><td data-label="Comux">One click, no export; file import too <span class="tag pub">public code</span></td></tr>
+<tr><th scope="row">A resizable window beside the menu</th><td data-label="ClaudeBar 0.5.44">Menu popover and Settings window</td><td data-label="Comux">Yes <span class="tag pub">public code</span></td></tr>
+<tr><th scope="row">Which account to use first</th><td data-label="ClaudeBar 0.5.44">Points to the login with the most room left</td><td data-label="Comux">Also weighs when unused quota will be lost <span class="tag dev">not published yet</span></td></tr>
+<tr><th scope="row">Calendar of when each Claude account comes back</th><td data-label="ClaudeBar 0.5.44">Not found in its documentation</td><td data-label="Comux">Yes; needs a private companion script today <span class="tag dev">not published yet</span></td></tr>
+</tbody></table>
+<table><caption>Where ClaudeBar is ahead</caption>
+<thead><tr><th scope="col">Feature</th><th scope="col">ClaudeBar 0.5.44</th><th scope="col">Comux</th></tr></thead>
+<tbody>
+<tr><th scope="row">Install without building</th><td data-label="ClaudeBar 0.5.44">Signed and notarized download, Homebrew cask</td><td data-label="Comux">No release yet: source only</td></tr>
+<tr><th scope="row">Built-in providers</th><td data-label="ClaudeBar 0.5.44">36, per its README</td><td data-label="Comux">17 read directly, 4 more only through a separate router that is not public</td></tr>
+<tr><th scope="row">Choose which Claude or Codex login new terminals use</th><td data-label="ClaudeBar 0.5.44">Yes, and it can switch when one runs low</td><td data-label="Comux">Not in the public code; the development build switches Claude only, through a private script</td></tr>
+<tr><th scope="row">Managing several logins</th><td data-label="ClaudeBar 0.5.44">Pause one account; total left across logins</td><td data-label="Comux">Neither found</td></tr>
+<tr><th scope="row">Adding a provider without a script</th><td data-label="ClaudeBar 0.5.44">Custom provider from the app or a JSON file</td><td data-label="Comux">Script extensions only</td></tr>
+<tr><th scope="row">Alerts</th><td data-label="ClaudeBar 0.5.44">Custom percentages, signed-out login, run-out forecast, webhooks</td><td data-label="Comux">Quota status changes</td></tr>
+<tr><th scope="row">Built-in themes</th><td data-label="ClaudeBar 0.5.44">Eight, including Pop, Platformer and Liquid Glass</td><td data-label="Comux">Six; both import terminal themes</td></tr>
+<tr><th scope="row">Usage history</th><td data-label="ClaudeBar 0.5.44">30-day charts, year heatmap, model mix, per project, recap export, leaderboard</td><td data-label="Comux">Daily cost, token and time cards</td></tr>
+<tr><th scope="row">Other tools reading your quotas</th><td data-label="ClaudeBar 0.5.44">Local read-only API and MCP server</td><td data-label="Comux">A <code>status.json</code> export</td></tr>
+<tr><th scope="row">Prices of the newest models</th><td data-label="ClaudeBar 0.5.44">Updated</td><td data-label="Comux">Price table stops at Opus 4.6, Sonnet 4.6 and Haiku 4.5</td></tr>
+<tr><th scope="row">Language and documentation</th><td data-label="ClaudeBar 0.5.44">English, a page per feature and provider</td><td data-label="Comux">Parts of the interface are in French; fewer pages</td></tr>
+</tbody></table>
+<p class="note">Compared on 1 January 2027 from the documentation and source of both projects, not by running them side by side. “Public code” is in the <a href="https://github.com/benjaminbelaga/comux">Comux repository</a> today; “not published yet” exists only in the maintainer’s development build. Found a mistake? <a href="https://github.com/benjaminbelaga/comux/issues">Open an issue</a>.</p>
+</div></div></section>
+<section id="accounts" aria-labelledby="accounts-h">
+<div class="wrap grid"><p class="label">Accounts</p><div class="body"><h2 id="accounts-h">Two logins of the same provider stay two rows.</h2>
+
+<p class="lead">If you pay for a personal, a work and a client subscription, one number per provider is not enough. Each account keeps its own windows, percentages and reset times.</p>
+<dl class="pts">
+<div><dt>Isolated logins</dt><dd>Add several Claude or Codex logins, each with its own profile folder. Signing in to one does not sign you out of another.</dd></div>
+<div><dt>Several keys</dt><dd>OpenCode Go, Command Code and Ollama Cloud take more than one key too.</dd></div>
+<div><dt>Several windows</dt><dd>Where the provider reports them, you see the 5-hour, weekly and monthly windows separately, each with its countdown.</dd></div>
+</dl>
+</div></div></section>
+<section id="detail" aria-labelledby="detail-h">
+<div class="wrap grid"><p class="label">Detail</p><div class="body"><h2 id="detail-h">Made to be turned up.</h2>
+
+<p class="lead">Comux is for people who want more on screen and want to decide what that is. All of this is in the public code; several items are shared with ClaudeBar.</p>
+<ul class="rows">
+<li><b>Menu bar</b> <span>Up to three providers, percentage or time left, a second window under the first, stacked text size.</span></li>
+<li><b>Window</b> <span>A resizable dashboard beside the popover, with a 7-day reset timeline per provider.</span></li>
+<li><b>Warnings</b> <span>A notification when a quota drops into warning or critical.</span></li>
+<li><b>Looks</b> <span>Light, dark, system, terminal and seasonal themes; your iTerm2 colours in one click or any <code>.itermcolors</code> file.</span></li>
+<li><b>Hardware</b> <span>Gauges on the Touch Bar, live activity in the notch, and on iPhone through <a href="https://getnotifyapp.com">Notify!</a>.</span></li>
+<li><b>Scripting</b> <span><code>cortex://</code> links, a <code>status.json</code> export and your own <a href="https://github.com/benjaminbelaga/comux/blob/main/docs/features/extensions.md">script extensions</a>.</span></li>
+</ul>
+</div></div></section>
+<section id="providers" aria-labelledby="providers-h">
+<div class="wrap grid"><p class="label">Providers</p><div class="body"><h2 id="providers-h">What the public code reads.</h2>
+
+<p class="lead">Directly: Claude, Codex, Gemini, GitHub Copilot, Antigravity, Cursor, AWS Kiro, DeepSeek, Mistral, Amp Code, OpenCode Go, Command Code, Ollama Cloud, Oh My Pi, Grok, Vercel AI Gateway and Alibaba Token Plan.</p>
+<p>Kimi, Z.ai, MiniMax and AWS Bedrock currently need llm-router, a separate tool that is not public. What each provider reports differs: not all of them have session and weekly windows.</p>
+</div></div></section>
+<section id="privacy" aria-labelledby="privacy-h">
+<div class="wrap grid"><p class="label">Privacy and source</p><div class="body"><h2 id="privacy-h">Read the code that touches your logins.</h2>
+
+<p class="lead">Keys you add to Comux go into the macOS Keychain. Quotas are read from the providers’ own tools, files and APIs on your Mac. We found no analytics library in the code.</p>
+<p>One optional feature sends data elsewhere: if you turn on Notify!, provider names, window labels and percentages go to that service. Script extensions do whatever their script does, so read one before you add it.</p>
+<p>This website loads nothing from other sites and runs no JavaScript.</p>
+<p><a href="https://github.com/benjaminbelaga/comux">Browse the source</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a></p>
+</div></div></section>
+<section id="get" aria-labelledby="get-h">
+<div class="wrap grid"><p class="label">Get it</p><div class="body"><h2 id="get-h">Source today. No download yet.</h2>
+
+<p class="lead">There is no release, installer or Homebrew cask. The public code is an earlier snapshot, and its app is still called <code>Cortex</code>, the working name. An up-to-date build is being prepared.</p>
+<p>To try the snapshot you need macOS 15 or later, Xcode with Swift 6.2, and <a href="https://tuist.dev">Tuist</a>:</p>
+<pre tabindex="0" aria-label="Build commands"><code>git clone https://github.com/benjaminbelaga/comux.git
+cd comux
+brew install tuist
+tuist install
+tuist generate
+open Cortex.xcworkspace   # then Run in Xcode</code></pre>
+<p>The Debug configuration is set to sign for your own Mac only; Release expects the maintainer’s certificate. These steps have not been verified on a clean Mac, so tell us where they break.</p>
+<p class="actions"><a class="btn" href="https://github.com/benjaminbelaga/comux">View the source on GitHub</a><a href="https://github.com/benjaminbelaga/comux/issues">Report a problem or propose a change</a></p>
+</div></div></section>
+</main>
+<footer><div class="wrap grid"><p class="label">Credits</p><div class="body">
+<p>Comux is built on <a href="https://github.com/tddworks/ClaudeBar">ClaudeBar</a> by TDDWorks and the <a href="https://github.com/tddworks/ClaudeBar/graphs/contributors">ClaudeBar contributors</a>. It started from their MIT-licensed code in September 2026; ClaudeBar is now Apache-2.0. Thank you.</p>
+<p>Comux is independent, not affiliated with or endorsed by TDDWorks or any AI provider. Product names belong to their owners. It is also unrelated to the <code>comux</code> package on npm.</p>
+<p><a href="https://github.com/benjaminbelaga/comux">Source</a> · <a href="https://github.com/benjaminbelaga/comux/issues">Issues</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/NOTICE.md">Notice</a> · <a href="https://github.com/benjaminbelaga/comux/blob/main/LICENSE">Licence</a> · Fonts: <a href="assets/fonts/OFL-Archivo.txt">Archivo</a> and <a href="assets/fonts/OFL-MartianMono.txt">Martian Mono</a></p>
+</div></div></footer>
+</body>
+</html>
