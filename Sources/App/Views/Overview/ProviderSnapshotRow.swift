@@ -5,7 +5,7 @@ import Domain
 /// One dashboard row: a provider (or one account of a multi-account provider)
 /// rendered as a SINGLE thin line — `[icon] [name] [5h bar] [7d bar]` — with
 /// the Session 5h and Weekly 7d windows shown SIDE BY SIDE, not stacked
-/// (Ben 2026-08-23, R8, supersedes R2's vertical layout). The multi-account
+/// (supersedes R2's vertical layout). The multi-account
 /// email moves to the row tooltip so the line stays ~⅓ of the old height.
 /// Never mixes absolute dates — resets are relative only (kept in the tooltip).
 struct ProviderSnapshotRow: View {
@@ -13,7 +13,7 @@ struct ProviderSnapshotRow: View {
     let filter: OverviewWindowFilter
     /// Collapsible group header: nil = plain row, else the expanded state.
     var disclosure: Bool? = nil
-    /// Header summary replacing the account tag ("2/3 dispo · 1 à reconnecter").
+    /// Header summary replacing the account tag ("2/3 available, 1 to reconnect").
     var groupSummary: String? = nil
     /// Actionable tail of the header summary ("· 1 to reconnect"), rendered in
     /// the accent colour so a collapsed group advertises its guided reconnect.
@@ -22,22 +22,20 @@ struct ProviderSnapshotRow: View {
     /// header. Combined with an expanded `disclosure` it turns the header into
     /// a pure group label ("N comptes") instead of an account's quota bars — so
     /// the expanded member list never renders the representative a second time
-    /// (the phantom "abonnement en plus", Ben 2026-09-24).
+    /// (a phantom extra subscription).
     var groupCount: Int? = nil
     /// Preferred model families, shown as mini-logos left of the name.
     var preferredModels: [ModelFamily] = []
     /// Toggles one preferred family for this row (nil hides the menu).
     var onTogglePreferred: ((ModelFamily) -> Void)? = nil
-    /// Families offered by the picker, resolved live from the router catalog
-    /// (falls back to the static set). New families need no Cortex release.
+    /// Families offered by the picker
+    /// (falls back to the static set). New families need no Comux release.
     var offeredFamilies: [ModelFamily] = ModelFamily.allCases
 
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AccountCatalogModel.self) private var catalog
 
-    @State private var isConnecting = false
-    @State private var connectResult: String?
     @State private var didCopyKey = false
     @State private var showPreferredPopover = false
 
@@ -55,26 +53,17 @@ struct ProviderSnapshotRow: View {
     }
 
     /// Fable weekly window — a SEPARATE pool from the main hebdo ("combien de
-    /// fables il me reste", the old Cortex feature Ben wants back 2026-08-24).
+    /// fables il me reste", per-model detail).
     private var fableWindow: WindowSnapshot? {
         snapshot.windows.first { $0.title.lowercased().contains("fable") }
     }
-
-    /// Local models are always available but speed-bound, never quota-bound —
-    /// a 5h/7d bar would lie (Ben 2026-08-24: violet, different indicator).
-    private var isLocalProvider: Bool {
-        snapshot.resourceKind == "unmetered_speed_bound"
-    }
-
-    private var isMeteredAPI: Bool { snapshot.resourceKind == "metered_api" }
-    private var isCreditPool: Bool { snapshot.resourceKind == "credit_pool" }
 
     /// True only for an EXPANDED multi-account header: it renders as a group
     /// label ("N comptes") rather than as one account's row.
     private var isExpandedGroupHeader: Bool { disclosure == true && groupCount != nil }
 
-    /// Inline account discriminator (Ben 2026-09-22): the opaque catalogue label
-    /// ("compte 2") gains a masked identity so he knows WHICH account a row
+    /// Inline account discriminator: the opaque catalogue label
+    /// ("account 2") gains a masked identity so he knows WHICH account a row
     /// stands for before switching. Full email stays in the tooltip; the mask
     /// keeps the line compact and screenshot-safe.
     private var accountTag: String? {
@@ -86,16 +75,6 @@ struct ProviderSnapshotRow: View {
         case let (nil, identity?): return identity
         case (nil, nil): return nil
         }
-    }
-
-    private var localAccent: Color { .purple }
-
-    /// A row whose credentials are broken gets a real "Connecter" button.
-    /// Driven by the typed `AccountAuthState` threaded from the provider —
-    /// never by searching the error message for a French sentence, and never
-    /// with a fabricated default alias.
-    private var reconnectable: Bool {
-        snapshot.needsReconnect
     }
 
     /// The provider icon + preferred-model logos. When a toggle handler exists,
@@ -165,11 +144,9 @@ struct ProviderSnapshotRow: View {
             }
             iconZone
 
-            // Name (+ compact account tag so two Claude rows stay unambiguous,
-            // R3) in a fixed column so every row's bars line up vertically.
-            // Narrowed 96→76pt to reclaim the blank gap between short names
-            // and the first bar (Ben 2026-08-24 "espace vide entre le logo et
-            // le créneau").
+            // Name (plus a compact account tag so two Claude rows stay unambiguous) in a
+            // fixed column so every row's bars line up vertically. The column is narrow to
+            // avoid a blank gap between short names and the first bar.
             HStack(spacing: 4) {
                 Text(snapshot.providerName)
                     .font(theme.font(size: 12, weight: .semibold))
@@ -194,26 +171,22 @@ struct ProviderSnapshotRow: View {
                     }
                 }
             }
-            .frame(width: 132, alignment: .leading)
+            .frame(width: 156, alignment: .leading)
 
             // State: syncing / error / the two inline bars / no-data.
-            // Honest states (Ben 2026-09-22): a FAILED row (error, no surviving
+            // Honest states: a FAILED row (error, no surviving
             // windows) must never be masked by a refresh in flight — "Syncing…"
             // was hiding reconnect/errors on every popover open.
             if isExpandedGroupHeader {
                 groupCountChip
                 Spacer(minLength: 0)
             } else if let error = snapshot.errorMessage, snapshot.windows.isEmpty {
-                errorContent(RouterErrorClass.label(snapshot.errorClass) ?? error)
+                errorContent(error)
             } else if snapshot.isSyncing {
                 Text("Syncing…")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
                 Spacer(minLength: 0)
-            } else if isLocalProvider {
-                localContent
-            } else if isMeteredAPI || isCreditPool {
-                apiContent
             } else if !snapshot.windows.isEmpty {
                 WindowBarView(
                     window: sessionWindow,
@@ -232,10 +205,6 @@ struct ProviderSnapshotRow: View {
                 if let fable = fableWindow {
                     fableChip(fable)
                 }
-                if let forecast = snapshot.forecast,
-                   forecast.projectedExhaustionAt != nil || forecast.severity == "waste_risk" {
-                    forecastChip(forecast)
-                }
             } else {
                 Text("No data yet")
                     .font(theme.font(size: 10, weight: .medium))
@@ -247,10 +216,10 @@ struct ProviderSnapshotRow: View {
         .padding(.vertical, 5)
         .frame(minHeight: 30)
         .background(
-            // Catchy card language (Ben 2026-09-23): the popover rows adopt the
+            // Catchy card language: the popover rows adopt the
             // shared SettingsCard gradient instead of the flat glass fill. An
             // expanded group header is deliberately NOT a card — it is a label,
-            // so it can't be mistaken for an extra account (Ben 2026-09-24).
+            // so it can't be mistaken for an extra account.
             RoundedRectangle(cornerRadius: 8)
                 .fill(isExpandedGroupHeader ? AnyShapeStyle(Color.clear) : AnyShapeStyle(theme.cardGradient))
         )
@@ -287,7 +256,7 @@ struct ProviderSnapshotRow: View {
     /// Neutral label for an expanded multi-account header — never an account's
     /// quota, so the group reads as a container, not as a phantom seat.
     private var groupCountChip: some View {
-        Text("\(groupCount ?? 0) comptes")
+        Text("\(groupCount ?? 0) accounts")
             .font(theme.font(size: 10, weight: .medium))
             .foregroundStyle(theme.textTertiary)
     }
@@ -312,72 +281,12 @@ struct ProviderSnapshotRow: View {
         }
     }
 
-    // MARK: - Local provider content (violet, speed-bound — never quota bars)
-
-    private var localContent: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "infinity")
-                .font(theme.font(size: 10, weight: .semibold))
-                .foregroundStyle(localAccent)
-            Text("available · speed-capped")
-                .font(theme.font(size: 10, weight: .medium))
-                .foregroundStyle(localAccent)
-            Spacer(minLength: 0)
-            Text("local")
-                .font(theme.font(size: 8, weight: .semibold))
-                .foregroundStyle(localAccent.opacity(0.75))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(localAccent.opacity(0.14)))
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(localAccent.opacity(0.35), lineWidth: 1)
-        )
-    }
-
     private func scopeLabel(for window: WindowSnapshot?, fallback: String) -> String {
         guard let window else { return fallback }
         let title = window.title.lowercased()
-        if title.contains("5h") || title.contains("300") { return "5 h" }
-        if title.contains("7d") || title.contains("hebdo") || title.contains("10080") { return "7 j" }
+        if title.contains("5h") || title.contains("300") { return "5h" }
+        if title.contains("7d") || title.contains("hebdo") || title.contains("10080") { return "7d" }
         return window.scope == .session ? "Session" : (window.scope == .weekly ? "Week" : window.title)
-    }
-
-    // MARK: - API / credit resources (never fake 5h or 7d windows)
-
-    private var apiContent: some View {
-        let accent: Color = isCreditPool ? .orange : .cyan
-        let title = isCreditPool ? "API · AWS credits" : "API · pay-as-you-go"
-        let detail: String = {
-            if isCreditPool, snapshot.expiryState == "conflict" {
-                return "balance/expiry to confirm"
-            }
-            switch snapshot.credentialState {
-            case "rotation_required": return "key to renew"
-            case "configured": return snapshot.resourceState == "available" ? "available" : "state to confirm"
-            default: return snapshot.resourceState == "blocked" ? "blocked" : "unknown state"
-            }
-        }()
-        return HStack(spacing: 5) {
-            Image(systemName: isCreditPool ? "creditcard.fill" : "network")
-                .font(theme.font(size: 9, weight: .semibold))
-            Text(title)
-                .font(theme.font(size: 9, weight: .semibold))
-            Spacer(minLength: 2)
-            Text(detail)
-                .font(theme.font(size: 8, weight: .medium))
-                .lineLimit(1)
-        }
-        .foregroundStyle(accent)
-        .help(apiTooltip)
-    }
-
-    private var apiTooltip: String {
-        var parts = [snapshot.billingMode, "credential=\(snapshot.credentialState)", "resource=\(snapshot.resourceState)"]
-        if snapshot.expiryState != "unknown" { parts.append("expiry=\(snapshot.expiryState)") }
-        parts.append(contentsOf: snapshot.expiryCandidates)
-        return parts.joined(separator: " · ")
     }
 
     // MARK: - Fable chip (separate weekly pool surfaced on Claude rows)
@@ -397,45 +306,6 @@ struct ProviderSnapshotRow: View {
         .help("Fable weekly — separate pool from weekly" + (window.compactReset.map { " · reset \($0)" } ?? ""))
     }
 
-    // MARK: - Forecast (history-backed, never shown while calibrating)
-
-    private func forecastChip(_ forecast: RouterQuotaForecast) -> some View {
-        let color: Color = switch forecast.severity {
-        case "red": theme.statusCritical
-        case "orange", "yellow": theme.statusWarning
-        case "waste_risk": .purple
-        default: theme.textTertiary
-        }
-        let label: String = {
-            if forecast.severity == "waste_risk" { return "to use" }
-            guard let exhaustion = forecast.projectedExhaustionAt else { return "Forecast" }
-            return "estimated ~" + exhaustion.formatted(date: .omitted, time: .shortened)
-        }()
-        return HStack(spacing: 2) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(theme.font(size: 7, weight: .semibold))
-            Text(label)
-                .font(theme.font(size: 8, weight: .semibold))
-                .monospacedDigit()
-        }
-        .foregroundStyle(color)
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
-        .background(Capsule().fill(color.opacity(0.12)))
-        .help(forecastTooltip(forecast))
-    }
-
-    private func forecastTooltip(_ forecast: RouterQuotaForecast) -> String {
-        var parts = ["Forecast · confidence \(forecast.confidence)", "\(forecast.sampleCount) intervals"]
-        if let burn = forecast.burnRatePercentPerHour {
-            parts.append(String(format: "%.2f %%/h", burn))
-        }
-        if let remaining = forecast.projectedRemainingAtResetPercent {
-            parts.append(String(format: "%.1f%% projected at reset", remaining))
-        }
-        return parts.joined(separator: " · ")
-    }
-
     // MARK: - Tooltip (carries the email + reset detail the thin line can't)
 
     /// Hover text: `email — Provider · account · 5h resets in …`. Preserves R3
@@ -448,96 +318,25 @@ struct ProviderSnapshotRow: View {
         parts.append(head)
         if let reset = sessionWindow?.compactReset { parts.append("5h resets \(reset)") }
         if let reset = weeklyWindow?.compactReset { parts.append("7d resets \(reset)") }
-        // When a typed error_class replaced the line label, keep the raw router
-        // message reachable here — the detail view never loses the original text.
-        if snapshot.errorClass != nil, let raw = snapshot.errorMessage { parts.append(raw) }
-        if let forecast = snapshot.forecast {
-            if let exhaustion = forecast.projectedExhaustionAt {
-                parts.append("estimated exhaustion " + exhaustion.formatted(date: .omitted, time: .shortened))
-            } else if forecast.confidence == "calibrating" {
-                parts.append("forecast calibrating")
-            }
-        }
         return parts.joined(separator: " — ")
     }
 
     // MARK: - Inline error / connect (compact, single line)
 
-    /// The error branch: warning + message, plus a real "Connecter" button for
-    /// a disconnected Claude account. `connectResult` overrides the message
-    /// after a button press so the outcome shows in place.
+    /// The error branch: warning + message.
     @ViewBuilder
     private func errorContent(_ message: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(theme.font(size: 9))
                 .foregroundStyle(theme.statusWarning)
-            Text(connectResult ?? message)
+            Text(message)
                 .font(theme.font(size: 10, weight: .medium))
                 .foregroundStyle(theme.textTertiary)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
-            if reconnectable {
-                connectButton
-            }
         }
-    }
-
-    /// Guided reconnect through the typed enrolment state machine — the row
-    /// surfaces the typed outcome (identity re-verified, registry rejection,
-    /// timeout…) instead of assuming success from a launched terminal.
-    private var connectButton: some View {
-        Button {
-            guard !isConnecting else { return }
-            isConnecting = true
-            connectResult = nil
-            Task { @MainActor in
-                // The alias identifies the router seat; when the row has no
-                // account label (single-account provider) the provider id is
-                // the honest discriminator — never a hardcoded default.
-                let alias = snapshot.accountLabel ?? snapshot.providerId.uppercased()
-                let stream = catalog.reconnect(
-                    providerId: snapshot.providerId,
-                    alias: snapshot.id.split(separator: "|", maxSplits: 1).last.map(String.init) ?? alias
-                )
-                for await state in stream {
-                    switch state {
-                    case .identityConfirmed:
-                        connectResult = "Reconnected — identity verified"
-                    case .quotaPending, .quotaReceived:
-                        connectResult = "Connected · quotas pending"
-                    case .failed(_, let error):
-                        connectResult = CatalogStrings.detail(for: error) ?? CatalogStrings.title(for: error)
-                    case .cancelled:
-                        connectResult = "Cancelled — nothing was saved"
-                    default:
-                        continue
-                    }
-                }
-                isConnecting = false
-            }
-        } label: {
-            HStack(spacing: 3) {
-                if isConnecting {
-                    ProgressView().controlSize(.mini)
-                } else {
-                    Image(systemName: "link")
-                        .font(theme.font(size: 9, weight: .semibold))
-                }
-                Text(isConnecting ? "…" : "Connecter")
-                    .font(theme.font(size: 10, weight: .semibold))
-            }
-            .foregroundStyle(theme.accentPrimary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(
-                Capsule().fill(theme.accentPrimary.opacity(0.14))
-            )
-        }
-        .buttonStyle(.plain)
-        .disabled(isConnecting)
-        .help("Guided reconnect: isolated login (dedicated profile, other sessions are never touched), identity re-read and verified, then registration. A failure is shown typed, never as a success.")
     }
 }
 
@@ -554,12 +353,11 @@ struct WindowBarView: View {
     @Environment(\.appTheme) private var theme
 
     /// A stale reading (old manual sync, errored provider) is shown muted with
-    /// an "stale" tag instead of a scary 0% (Ben 2026-08-24).
+    /// an "stale" tag instead of a scary 0%.
     private var isStale: Bool { window?.isStale ?? false }
 
-    /// Show the reset countdown inline once a window runs low (or is stale) —
-    /// this is Ben's "savoir quand ça se remplit" for a depleted Qwen. Healthy
-    /// windows stay clean.
+    /// Show the reset countdown inline once a window runs low or is stale, to tell
+    /// when a depleted quota fills again. Healthy windows stay clean.
     private var resetHint: String? {
         guard let window, let reset = window.compactReset else { return nil }
         guard isStale || window.percentRemaining < 25 else { return nil }
@@ -600,6 +398,7 @@ struct WindowBarView: View {
 
             valueText
                 .frame(minWidth: 30, alignment: .trailing)
+                .fixedSize()
 
             if let resetHint {
                 Text(resetHint)

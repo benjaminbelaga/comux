@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the Cortex git hooks into this clone's .git/hooks.
+# Install the Comux git hooks into this clone's .git/hooks.
 #
 # pre-push: runs scripts/secret-scan.sh on every ref about to leave this
 # machine. A credential in a commit you are pushing aborts the push before a

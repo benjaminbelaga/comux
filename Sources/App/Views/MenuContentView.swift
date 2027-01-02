@@ -23,19 +23,18 @@ struct MenuContentView: View {
     @Environment(\.sparkleUpdater) private var sparkleUpdater
     #endif
     @Environment(\.openWindow) private var openWindow
+    @Environment(AccountCatalogModel.self) private var accountCatalog
     @State private var isHoveringRefresh = false
     @State private var animateIn = false
     @State private var showSharePass = false
     @State private var settings = AppSettings.shared
     @State private var hasRequestedNotificationPermission = false
     /// Centralized local usage ledger (every session on this Mac), read when
-    /// the popover opens — the router snapshot alone under-counts by ~6x.
-    @State private var localLedger: LocalUsageLedger?
+    /// the popover opens — the quota readings alone under-count by ~6x.
     @State private var pillsOverflow = false
     @State private var pillsContentWidth: CGFloat = 0
     @State private var pillsViewportWidth: CGFloat = 0
-    @State private var showMissionLauncher = false
-    /// Per-harness session/activity tracking (guardian tail + transcript
+    /// Per-harness session/activity tracking (transcript
     /// counts) — owned here so it lives exactly as long as the panel content.
     @State private var harTracker = HarUsageTracker()
 
@@ -138,7 +137,7 @@ struct MenuContentView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .background(TouchBarWindowAccessor())
         .touchBar {
-            CortexNativeTouchBar(monitor: monitor)
+            ComuxNativeTouchBar(monitor: monitor)
         }
         .onReceive(NotificationCenter.default.publisher(for: .hookSettingsChanged)) { notification in
             let enabled = notification.userInfo?["enabled"] as? Bool ?? false
@@ -173,7 +172,7 @@ struct MenuContentView: View {
         .onChange(of: selectedProviderId) { _, newProviderId in
             // Refresh immediately when the user switches provider while the
             // dropdown is open. Periodic background refresh is owned by the
-            // app-lifetime loop in CortexApp, which restarts itself when the
+            // app-lifetime loop in ComuxApp, which restarts itself when the
             // selected or menu-bar provider changes.
             Task {
                 await refresh(providerId: newProviderId)
@@ -246,7 +245,7 @@ struct MenuContentView: View {
             // Avoid animation on provider icon to prevent constraint update loops in MenuBarExtra
             ZStack {
                 if settings.overviewModeEnabled {
-                    // Cortex brand mark: a stylized brain (Ben 2026-08-24,
+                    // Comux brand mark: a stylized brain (
                     // replaces the old llama AppLogo) — vector SF Symbol tinted
                     // with the theme accent, in the same circular treatment.
                     ZStack {
@@ -277,7 +276,7 @@ struct MenuContentView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text("Cortex")
+                    Text("Comux")
                         .font(theme.font(size: 18, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
 
@@ -336,7 +335,7 @@ struct MenuContentView: View {
         settings.overviewModeEnabled ? monitor.isRefreshing : (selectedProvider?.isSyncing ?? false)
     }
 
-    /// Cortex overview answers "is at least one trustworthy rail usable?".
+    /// Comux overview answers "is at least one trustworthy rail usable?".
     /// The previous selected-provider status made the fleet badge say EMPTY
     /// whenever Claude's weekly pool was depleted even while Codex, Kimi,
     /// GLM, MiniMax or Local remained healthy.
@@ -386,9 +385,9 @@ struct MenuContentView: View {
                 .font(theme.font(size: 11, weight: .medium))
                 .foregroundStyle(theme.textPrimary)
 
-            // "3 to reconnect" is a count Ben must be able to act on: show the
+            // "3 to reconnect" is a count the user must be able to act on: show the
             // affected accounts instead of leaving a dead number in the pill
-            // (Ben 2026-09-26 screenshot).
+            //.
             if !groupsNeedingReconnect.isEmpty {
                 Image(systemName: "chevron.right")
                     .font(theme.font(size: 9, weight: .bold))
@@ -525,40 +524,24 @@ struct MenuContentView: View {
         if settings.overviewModeEnabled {
             let providers = monitor.enabledProviders
             if providers.isEmpty {
-                emptyState
+                // The overview stays: its "+" is how the first provider is added.
+                VStack(spacing: 12) {
+                    overviewContent(providers: providers)
+                    if !accountCatalog.isPresented { welcomeState }
+                }
             } else {
                 VStack(spacing: 12) {
-                    if showMissionLauncher {
-                        MissionLauncherView {
-                            withAnimation(.easeOut(duration: 0.15)) {
-                                showMissionLauncher = false
-                            }
-                        }
-                    }
                     overviewContent(providers: providers)
-                    // LLM-only scope (Ben 2026-08-24): the popover shows LLM
-                    // usage + LLM session counts only. Machine health / Guardian
-                    // (CPU/RAM/load/swap) belongs to the RunCat+Guardian
-                    // consolidation track, kept separate — no GuardianCardView here.
-                    // Le module « Sessions » peut être masqué depuis les
-                    // réglages Fonctionnalités : masquer n'arrête pas la
-                    // collecte, ça retire la carte du popover.
+                    // The Sessions module can be hidden from the Features settings: hiding does not
+                    // stop collection, it only removes the card from the popover.
                     if settings.moduleVisibility(.sessions) != .hidden {
                         SessionsCardView(tracker: harTracker, sessionMonitor: sessionMonitor)
                     }
-                    // Bottom global panel (v6 Phase C): theoretical spend +
-                    // efficiency ratios + backend split, collapsed by default
-                    // ("descendre en bas pour voir le global", Ben 2026-08-24).
-                    GlobalUsagePanelView(
-                        snapshot: providers.compactMap { ($0 as? RouterBackedProvider)?.quotaSnapshot }.first,
-                        localLedger: localLedger
-                    )
                 }
                 .task {
                     // Light 60s tick + throttled transcript scan; lives with
-                    // the panel ("traquer ce que j'utilise").
+                    // the panel .
                     harTracker.start()
-                    localLedger = LocalUsageLedgerReader().read()
                 }
             }
         } else if let provider = selectedProvider {
@@ -863,13 +846,8 @@ struct MenuContentView: View {
                 CostStatCard(costUsage: costUsage, budget: budget, delay: Double(snapshot.quotas.count) * 0.08)
             }
 
-            // Show Bedrock usage card if available
-            if let bedrockUsage = snapshot.bedrockUsage {
-                BedrockUsageCard(usage: bedrockUsage, delay: Double(snapshot.quotas.count) * 0.08)
-            }
-
             // Show daily usage cards from JSONL session analysis (e.g., Claude Code)
-            // Controlled via Settings toggle or ~/.claudebar/settings.json
+            // Controlled via Settings toggle or ~/.comux/settings.json
             if settings.showDailyUsageCards, let report = snapshot.dailyUsageReport {
                 let baseDelay = Double(snapshot.quotas.count + 1) * 0.08
                 HStack(spacing: 10) {
@@ -909,6 +887,34 @@ struct MenuContentView: View {
         LoadingSpinnerView()
     }
 
+    /// No tool was found on this Mac: say what to do, with the button that does it.
+    private var welcomeState: some View {
+        VStack(spacing: 10) {
+            Text("No AI tool found yet")
+                .font(theme.font(size: 14, weight: .bold))
+                .foregroundStyle(theme.textPrimary)
+            Text("Comux shows a tool once it is installed and signed in, or once you add its key.")
+                .font(theme.font(size: 11, weight: .medium))
+                .foregroundStyle(theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { accountCatalog.isPresented = true }
+            } label: {
+                Text("Add a provider")
+                    .font(theme.font(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(theme.accentGradient))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .glassCard()
+    }
+
     private var emptyState: some View {
         VStack(spacing: 12) {
             ZStack {
@@ -941,26 +947,13 @@ struct MenuContentView: View {
 
     private var actionBar: some View {
         HStack(spacing: 10) {
-            if settings.overviewModeEnabled {
-                WrappedActionButton(
-                    icon: "plus.bubble.fill",
-                    label: "Mission",
-                    gradient: theme.accentGradient
-                ) {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        showMissionLauncher.toggle()
-                    }
-                }
-                .keyboardShortcut("n")
-            }
-
-            // Dashboard Button — opens *Cortex's* dashboard window, never the
-            // provider's billing page (Ben 2026-09-26: pressing Dashboard opened
+            // Dashboard Button — opens *Comux's* dashboard window, never the
+            // provider's billing page (pressing Dashboard opened
             // Claude Code's settings/billing). Per-provider web consoles live on
             // the detail sheet's "Open console" button.
             //
             // The label, the window glyph and the tooltip were made explicit and
-            // the action closes the compact menu first (Ben 2026-10-03): opening
+            // the action closes the compact menu first: opening
             // the window left the menu floating over it, so "what the button
             // does" was unreadable.
             WrappedActionButton(
@@ -972,7 +965,7 @@ struct MenuContentView: View {
                 else { openWindow(id: "dashboard") }
             }
             .keyboardShortcut("d")
-            .help("Open the full Cortex dashboard in its own window")
+            .help("Open the full Comux dashboard in its own window")
 
             // Refresh Button
             let isCurrentlyRefreshing = settings.overviewModeEnabled
@@ -1070,7 +1063,7 @@ struct MenuContentView: View {
                 }
             }
             .buttonStyle(.plain)
-            .help("Quit Cortex")
+            .help("Quit Comux")
             .keyboardShortcut("q")
         }
         .opacity(animateIn ? 1 : 0)
@@ -1794,154 +1787,7 @@ struct UpdateBadge: View {
     }
 }
 
-// MARK: - Bedrock Usage Card
-
-/// Displays AWS Bedrock usage with cost and per-model breakdown.
-struct BedrockUsageCard: View {
-    let usage: BedrockUsageSummary
-    let delay: Double
-
-    @Environment(\.appTheme) private var theme
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovering = false
-    @State private var animateIn = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Header with cost
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "cloud.fill")
-                            .font(theme.font(size: 10, weight: .bold))
-                            .foregroundStyle(ProviderVisualIdentityLookup.color(for: "bedrock", scheme: colorScheme))
-
-                        Text("TODAY'S USAGE")
-                            .font(theme.font(size: 9, weight: .semibold))
-                            .foregroundStyle(theme.textSecondary)
-                            .tracking(0.5)
-                    }
-
-                    // Large cost number
-                    Text(usage.formattedTotalCost)
-                        .font(theme.font(size: 36, weight: .bold))
-                        .foregroundStyle(theme.textPrimary)
-                }
-
-                Spacer()
-
-                // Stats column
-                VStack(alignment: .trailing, spacing: 4) {
-                    StatPill(icon: "number", value: "\(usage.totalInvocations)", label: "calls")
-                    StatPill(icon: "text.word.spacing", value: usage.formattedTotalTokens, label: "tokens")
-                }
-            }
-
-            // Model breakdown (if multiple models)
-            if usage.modelUsages.count > 0 {
-                Divider()
-                    .background(theme.glassBorder)
-
-                VStack(spacing: 6) {
-                    ForEach(usage.modelsBySpend.prefix(3), id: \.model.id) { modelUsage in
-                        HStack {
-                            Text(modelUsage.model.displayName)
-                                .font(theme.font(size: 11, weight: .medium))
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
-
-                            Spacer()
-
-                            Text(modelUsage.formattedCost)
-                                .font(theme.font(size: 11, weight: .semibold))
-                                .foregroundStyle(theme.textPrimary)
-                        }
-                    }
-
-                    // Show "and X more" if more than 3 models
-                    if usage.modelUsages.count > 3 {
-                        Text("and \(usage.modelUsages.count - 3) more...")
-                            .font(theme.font(size: 10, weight: .medium))
-                            .foregroundStyle(theme.textTertiary)
-                    }
-                }
-            }
-
-            // Budget progress (if set)
-            if let budgetPercent = usage.budgetPercentUsed,
-               let budgetFormatted = usage.formattedDailyBudget {
-                Divider()
-                    .background(theme.glassBorder)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Daily Budget")
-                            .font(theme.font(size: 10, weight: .medium))
-                            .foregroundStyle(theme.textSecondary)
-
-                        Spacer()
-
-                        Text("\(Int(min(budgetPercent, 100)))% of \(budgetFormatted)")
-                            .font(theme.font(size: 10, weight: .semibold))
-                            .foregroundStyle(budgetPercent > 90 ? theme.statusCritical : theme.textPrimary)
-                    }
-
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(theme.progressTrack)
-
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(budgetPercent > 90 ? theme.statusCritical : theme.accentPrimary)
-                                .frame(width: geo.size.width * min(CGFloat(budgetPercent) / 100, 1.0))
-                        }
-                    }
-                    .frame(height: 4)
-                }
-            }
-
-            // Time period
-            HStack(spacing: 3) {
-                Image(systemName: "clock.fill")
-                    .font(theme.font(size: 8))
-
-                Text("Since \(formattedPeriodStart)")
-                    .font(theme.font(size: 9, weight: .medium))
-            }
-            .foregroundStyle(theme.textTertiary)
-        }
-        .padding(14)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient)
-
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .stroke(theme.glassBorder, lineWidth: 1)
-            }
-        )
-        .scaleEffect(isHovering ? 1.01 : 1.0)
-        .opacity(animateIn ? 1 : 0)
-        .offset(y: animateIn ? 0 : 10)
-        .animation(.easeOut(duration: 0.5).delay(delay), value: animateIn)
-        .animation(.easeOut(duration: 0.15), value: isHovering)
-        .onHover { isHovering = $0 }
-        .onAppear { animateIn = true }
-    }
-
-    // Cached formatter to avoid recreation overhead
-    private static let timeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "h:mm a"
-        return formatter
-    }()
-
-    private var formattedPeriodStart: String {
-        Self.timeFormatter.string(from: usage.periodStart)
-    }
-}
-
-// MARK: - Stat Pill (for Bedrock card)
+// MARK: - Stat Pill
 
 private struct StatPill: View {
     let icon: String

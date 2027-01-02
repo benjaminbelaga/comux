@@ -16,9 +16,8 @@ import Domain
 ///   "anthropic": { "type": "oauth", "access": "...", "refresh": "...", "expires": 0 }
 /// }
 /// ```
-/// One account of the Go pool: the auth.json slot (or env position),
-/// its display label, and its key. Labels come from the centralized
-/// failover SSOT (~/.config/opencode/failover-ssot.json, ONE mapping).
+/// One Go key: the auth.json entry (or the environment variable), a display
+/// label when there are several, and the key.
 public struct OpenCodePoolEntry: Sendable, Equatable {
     public let slot: String
     public let label: String?
@@ -27,35 +26,17 @@ public struct OpenCodePoolEntry: Sendable, Equatable {
 
 public struct OpenCodeCredentialLoader: Sendable {
     static let envVar = "OPENCODE_API_KEY"
-    static let poolEnvVar = "OPENCODE_GO_FAILOVER_KEYS"
     static let entryKeys = ["opencode-go", "opencode"]
 
     private let homeDirectory: String
     private let environment: [String: String]
-    /// Failover SSOT section this loader reads: `tier1` (OpenCode Go/Zen pool)
-    /// or `ollama_pool` (Ollama Cloud keys used by opencode's `ollama-cloud`).
-    public let section: String
-    /// Slot list when the SSOT section is absent.
-    public let defaultSlots: [String]
-    /// Prefix of new auth.json slots enrolled into this pool.
-    public let slotPrefix: String
 
     public init(
         homeDirectory: String = NSHomeDirectory(),
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        section: String = "tier1"
+        environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         self.homeDirectory = homeDirectory
         self.environment = environment
-        self.section = section
-        self.defaultSlots = section == "tier1" ? Self.entryKeys : ["ollama-cloud"]
-        self.slotPrefix = section == "tier1" ? "opencode-" : "ollama-cloud-"
-    }
-
-    /// The Ollama Cloud key pool (SSOT `ollama_pool`), rotated by the opencode
-    /// failover plugin behind the tier-2 fallback target `ollama-cloud`.
-    public static func ollamaCloud(homeDirectory: String = NSHomeDirectory()) -> OpenCodeCredentialLoader {
-        OpenCodeCredentialLoader(homeDirectory: homeDirectory, environment: [:], section: "ollama_pool")
     }
 
     /// Path to opencode's `auth.json`.
@@ -69,74 +50,28 @@ public struct OpenCodeCredentialLoader: Sendable {
         return (dataHome as NSString).appendingPathComponent("opencode/auth.json")
     }
 
-    /// Path to the centralized failover SSOT (slot→label mapping).
-    public var ssotFilePath: String {
-        (homeDirectory as NSString).appendingPathComponent(".config/opencode/failover-ssot.json")
-    }
-
-    /// Returns the Go API key (pool primary), or nil when none is configured.
+    /// Returns the Go API key, or nil when none is configured.
     public func loadAPIKey() -> String? {
         loadPool().first?.key
     }
 
-    /// Returns the Go key pool: every configured account with its display
-    /// label, in stable order. Env single key wins (label unknown); the
-    /// comma env override yields positional labels; otherwise the SSOT
-    /// slot→label mapping resolves auth.json slots (fallback: slot order).
+    /// The environment variable wins; otherwise the entries of auth.json, once
+    /// per distinct key.
     public func loadPool() -> [OpenCodePoolEntry] {
         if let envKey = environment[Self.envVar]?.trimmingCharacters(in: .whitespacesAndNewlines),
            !envKey.isEmpty {
             return [OpenCodePoolEntry(slot: "env", label: nil, key: envKey)]
         }
-
-        if let list = environment[Self.poolEnvVar]?.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }).filter({ !$0.isEmpty }),
-           !list.isEmpty {
-            let multi = list.count > 1
-            return list.enumerated().map { i, key in
-                OpenCodePoolEntry(slot: "env[\(i)]", label: multi ? "compte \(i + 1)" : nil, key: String(key))
-            }
+        guard let json = readAuthFile() else { return [] }
+        var seen = Set<String>()
+        let found = Self.entryKeys.compactMap { slot -> (String, String)? in
+            guard let key = (json[slot] as? [String: Any])?["key"] as? String,
+                  !key.isEmpty, seen.insert(key).inserted else { return nil }
+            return (slot, key)
         }
-
-        let mapping = ssotAccountLabels()
-        let slots = ssotSlots()
-        guard let json = readAuthFile() else {
-            return []
+        return found.enumerated().map { index, entry in
+            OpenCodePoolEntry(slot: entry.0, label: found.count > 1 ? "Account \(index + 1)" : nil, key: entry.1)
         }
-        var pool: [OpenCodePoolEntry] = []
-        for (i, slot) in slots.enumerated() {
-            guard let entry = json[slot] as? [String: Any],
-                  let key = entry["key"] as? String,
-                  !key.isEmpty else { continue }
-            let label = slots.count > 1 ? (mapping[slot] ?? "compte \(i + 1)") : mapping[slot]
-            pool.append(OpenCodePoolEntry(slot: slot, label: label, key: key))
-        }
-        return pool
-    }
-
-    /// slot → label from the SSOT (nil when the file is absent/corrupt).
-    private func ssotAccountLabels() -> [String: String] {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: ssotFilePath)),
-              let ssot = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tier1 = ssot[section] as? [String: Any],
-              let accounts = tier1["accounts"] as? [[String: Any]] else { return [:] }
-        var out: [String: String] = [:]
-        for a in accounts {
-            if let slot = a["slot"] as? String, let label = a["label"] as? String {
-                out[slot] = label
-            }
-        }
-        return out
-    }
-
-    /// Ordered slots from the SSOT (fallback: entryKeys).
-    private func ssotSlots() -> [String] {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: ssotFilePath)),
-              let ssot = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tier1 = ssot[section] as? [String: Any],
-              let slots = tier1["slots"] as? [String], !slots.isEmpty else {
-            return defaultSlots
-        }
-        return slots
     }
 
     private func readAuthFile() -> [String: Any]? {

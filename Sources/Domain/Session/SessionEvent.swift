@@ -41,17 +41,17 @@ public struct SessionEvent: Sendable, Equatable, Codable {
         self.source = source
     }
 
-    /// Whether this event originates from Cortex's own background quota probe.
+    /// Whether this event originates from Comux's own background quota probe.
     ///
-    /// Cortex refreshes quotas by spawning `claude /usage` in
-    /// `<AppSupport>/Cortex/Probe`. Claude Code fires SessionStart/SessionEnd
-    /// hooks for that run, which loop back into Cortex's own hook server. These
+    /// Comux refreshes quotas by spawning `claude /usage` in
+    /// `<AppSupport>/app.comux.Comux/Probe`. Claude Code fires SessionStart/SessionEnd
+    /// hooks for that run, which loop back into Comux's own hook server. These
     /// events must be ignored so routine background polling doesn't pollute the
     /// recent-sessions list or fire "Claude Code Finished: Probe" notifications.
     /// (issue #172)
-    public var isCortexProbe: Bool {
+    public var isComuxProbe: Bool {
         let components = ((cwd as NSString).standardizingPath as NSString).pathComponents
-        return Array(components.suffix(2)) == ["Cortex", "Probe"]
+        return Array(components.suffix(2)) == [ComuxIdentity.bundleIdentifier, "Probe"]
     }
 
     /// The types of hook events from Claude Code

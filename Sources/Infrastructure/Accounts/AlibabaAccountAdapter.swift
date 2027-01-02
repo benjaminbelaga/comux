@@ -9,7 +9,7 @@ import Domain
 /// The state machine mirrors `CodexAccountAdapter` exactly
 /// (`profileDetected → authRequired → loginInProgress → identityConfirmed →
 /// quotaPending`, with `.failed`/`.cancelled` terminal), so the enrolment
-/// service and every row's "Connecter" button treat it uniformly through the
+/// service and every row's "Connect" button treat it uniformly through the
 /// `AccountAdapter` protocol. The one asymmetry: the interactive login is
 /// `bl auth login --console` (browser) rather than a token paste.
 public struct AlibabaAccountAdapter: AccountAdapter, Sendable {
@@ -80,8 +80,7 @@ public struct AlibabaAccountAdapter: AccountAdapter, Sendable {
         let clock = now
         let intent = EnrolmentIntent(
             descriptor: account,
-            expectedIdentityEmail: account.verifiedIdentity?.email,
-            targetSource: account.source
+            expectedIdentityEmail: account.verifiedIdentity?.email
         )
         return AsyncStream { continuation in
             let task = Task {

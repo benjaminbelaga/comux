@@ -1,6 +1,6 @@
 # Provider removal
 
-Cortex watches a roster of providers it did not create and cannot own: the CLIs, the credentials, the settings files all belong to the tools. Removal therefore means one narrow thing — **stop tracking this row in Cortex** — and the feature is shaped entirely by that boundary.
+Comux watches a roster of providers it did not create and cannot own: the CLIs, the credentials, the settings files all belong to the tools. Removal therefore means one narrow thing — **stop tracking this row in Comux** — and the feature is shaped entirely by that boundary.
 
 ---
 
@@ -8,16 +8,16 @@ Cortex watches a roster of providers it did not create and cannot own: the CLIs,
 
 | Action | Effect |
 |---|---|
-| Removes | The provider (or one account of a multi-account provider) from Cortex's roster and every panel that lists it. |
+| Removes | The provider (or one account of a multi-account provider) from Comux's roster and every panel that lists it. |
 | Removes | Nothing else. No CLI config, no keychain credential, no settings file, no shell profile, no token. |
-| Keeps | The credential in the macOS Keychain (Cortex only deletes the account it created and owns). |
-| Keeps | The tool's own login. Re-adding the provider in Cortex picks the session back up untouched. |
+| Keeps | The credential in the macOS Keychain (Comux only deletes the account it created and owns). |
+| Keeps | The tool's own login. Re-adding the provider in Comux picks the session back up untouched. |
 
 The confirmation copy says exactly this, because the fear it answers — *"will this log me out of Claude?"* — is the reason people hesitate on a destructive button.
 
 ## Where it lives
 
-The action is on the **detail sheet** of a provider or account: tap a row in the dashboard, and the footer carries `Remove from Cortex` next to `Close`. The sheet is the only place with enough context to name what is being removed and to explain the consequence.
+The action is on the **detail sheet** of a provider or account: tap a row in the dashboard, and the footer carries `Remove from Comux` next to `Close`. The sheet is the only place with enough context to name what is being removed and to explain the consequence.
 
 `OverviewDashboardView` owns the two removal paths and routes by row identity:
 
@@ -32,7 +32,7 @@ Both paths persist a single flag: `providers.<id>.isEnabled = false`.
 
 `ResetsCalendarSheet` confirms removal **in place**: the footer swaps to a one-line explanation plus `Remove` / `Keep`. There is deliberately no `.confirmationDialog`.
 
-Cortex's dashboard lives inside an `NSPopover`-backed `MenuBarExtra`. A system modal presented from that context is a known failure class here — the same reason the resets detail is an in-popover swap rather than a `.sheet`:
+Comux's dashboard lives inside an `NSPopover`-backed `MenuBarExtra`. A system modal presented from that context is a known failure class here — the same reason the resets detail is an in-popover swap rather than a `.sheet`:
 
 - the popover greys out while the modal is up and does not always come back;
 - a tap on the modal's destructive button can fail to land, leaving the row in place;
@@ -58,4 +58,4 @@ Nothing is lost and nothing is one-way. A removed provider is re-added the ordin
 - **Settings → Connections**, toggle the provider back on; or
 - the dashboard's `+` catalog (**Add an account / enable a connection**), which lists it and re-follows it.
 
-The `defaultEnabled` value seeded on first launch (`CortexApp.seedCuratedProviderDefaultsIfNeeded`) uses the same key, so the "not shown unprompted" roster and the user's removals share one mechanism instead of two that could disagree.
+The `defaultEnabled` value seeded on first launch (`ComuxApp.seedCuratedProviderDefaultsIfNeeded`) uses the same key, so the "not shown unprompted" roster and the user's removals share one mechanism instead of two that could disagree.

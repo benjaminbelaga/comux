@@ -21,13 +21,22 @@ public struct CodexRateLimitsResponse: Sendable, Equatable {
     public let secondary: CodexRateLimitWindow?
     public let planType: String?
     public let additionalPools: [CodexRateLimitPool]
+    public let individualMonthly: CodexMonthlyLimit?
 
-    public init(primary: CodexRateLimitWindow?, secondary: CodexRateLimitWindow?, planType: String? = nil, additionalPools: [CodexRateLimitPool] = []) {
+    public init(primary: CodexRateLimitWindow?, secondary: CodexRateLimitWindow?, planType: String? = nil, additionalPools: [CodexRateLimitPool] = [],
+                individualMonthly: CodexMonthlyLimit? = nil) {
         self.primary = primary
         self.secondary = secondary
         self.planType = planType
         self.additionalPools = additionalPools
+        self.individualMonthly = individualMonthly
     }
+}
+
+/// A member's calendar-month credit cap, independent of any rolling rate windows.
+public struct CodexMonthlyLimit: Sendable, Equatable {
+    public let remainingPercent: Double
+    public let resetsAt: Date?
 }
 
 public struct CodexRateLimitPool: Sendable, Equatable {
@@ -100,6 +109,13 @@ public struct CodexUsageProbe: UsageProbe {
                     group: pool.name.isEmpty ? nil : pool.name
                 ))
             }
+        }
+
+        if let monthly = limits.individualMonthly {
+            quotas.append(UsageQuota(
+                percentRemaining: monthly.remainingPercent,
+                quotaType: .timeLimit("Monthly"), providerId: "codex", resetsAt: monthly.resetsAt
+            ))
         }
 
         guard !quotas.isEmpty else {

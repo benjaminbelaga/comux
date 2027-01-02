@@ -5,10 +5,6 @@ import Infrastructure
 /// and `CodexTerminalLoginLaunching` (Codex). Wraps `TerminalCommandLauncher.open`
 /// (a UIKit concept) with per-tool shell invocations that respect the user's
 /// shell conventions (PATH, env).
-///
-/// The shell commands mirror `AccountConnectRunner.connect(...)` minus the
-/// side-effecting router/cswap steps — those are driven by `RouterRegistrar`
-/// AFTER `identityConfirmed` is reached.
 public struct AppleScriptTerminalLoginLauncher:
     TerminalLoginLaunching,
     CodexTerminalLoginLaunching,

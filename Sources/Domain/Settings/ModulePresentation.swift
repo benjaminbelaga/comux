@@ -1,9 +1,8 @@
 import Foundation
 
-/// Ce que l'utilisateur veut VOIR d'un module : automatique (dès qu'il a
-/// réellement des données), toujours affiché, ou masqué. C'est une décision de
-/// présentation, indépendante du SUIVI (la collecte) — masquer n'arrête pas la
-/// collecte, et arrêter la collecte ne masque pas forcément la ligne.
+/// What the user wants to SEE of a module: automatic (as soon as it has data),
+/// always shown, or hidden. A presentation decision, independent of FOLLOW
+/// (collection): hiding does not stop collection.
 public enum ModuleVisibility: String, Sendable, Equatable, CaseIterable, Codable {
     case automatic
     case visible
@@ -11,24 +10,24 @@ public enum ModuleVisibility: String, Sendable, Equatable, CaseIterable, Codable
 
     public var displayLabel: String {
         switch self {
-        case .automatic: "Automatique"
+        case .automatic: "Auto"
         case .visible: "Show"
         case .hidden: "Hide"
         }
     }
 }
 
-/// Les modules de premier niveau exposés par les réglages Cortex.
+/// Top-level modules exposed by the Comux settings.
 public enum FeatureModule: String, Sendable, CaseIterable, Identifiable {
-    /// Barres de quota et état des fournisseurs suivis.
+    /// Quota bars and state of the followed providers.
     case providers
-    /// Sessions et activité des outils IA.
+    /// Sessions and activity of the AI tools.
     case sessions
-    /// Usage et estimation de coûts.
+    /// Usage and cost estimate.
     case usageCosts
-    /// Services IA locaux et serveurs MCP.
+    /// Local AI services and MCP servers.
     case localRuntime
-    /// tmux, missions, hooks et notifications externes.
+    /// tmux, hooks and external notifications.
     case integrations
 
     public var id: String { rawValue }
@@ -38,7 +37,7 @@ public enum FeatureModule: String, Sendable, CaseIterable, Identifiable {
         case .providers: "Quotas"
         case .sessions: "Sessions"
         case .usageCosts: "Usage & costs"
-        case .localRuntime: "Services IA locaux"
+        case .localRuntime: "Local AI services"
         case .integrations: "Integrations"
         }
     }
@@ -48,31 +47,31 @@ public enum FeatureModule: String, Sendable, CaseIterable, Identifiable {
         case .providers:
             "Quota bars for tracked tools. Visible as soon as an account is configured."
         case .sessions:
-            "Live sessions and 24 h activity. Visible as soon as a tool is detected, even without quota."
+            "Sessions of the last 24 h per tool, tmux and cmux. Hidden by default."
         case .usageCosts:
             "Usage summary and cost estimate. Collapsed while no cost source exists."
         case .localRuntime:
             "Configured local engines and MCP servers. Advanced detail, hidden by default."
         case .integrations:
-            "tmux, missions, hooks et notifications externes. Facultatif."
+            "tmux, hooks and external notifications. Optional."
         }
     }
 
-    /// Défaut de présentation quand l'utilisateur n'a rien choisi.
+    /// Default presentation when the user chose nothing.
     public var defaultVisibility: ModuleVisibility {
         switch self {
-        case .providers, .sessions, .usageCosts: .automatic
-        case .localRuntime, .integrations: .hidden
+        case .providers, .usageCosts: .automatic
+        case .sessions, .localRuntime, .integrations: .hidden
         }
     }
 }
 
-/// Décision de présentation : pure, testable, sans I/O.
+/// Presentation decision: pure, testable, no I/O.
 public struct ModulePresentationResolver: Sendable {
 
     public init() {}
 
-    /// Valeur effective : le choix stocké gagne, sinon le défaut du module.
+    /// Effective value: the stored choice wins, else the module default.
     public func effectiveVisibility(
         stored: ModuleVisibility?,
         default fallback: ModuleVisibility
@@ -80,10 +79,9 @@ public struct ModulePresentationResolver: Sendable {
         stored ?? fallback
     }
 
-    /// `hasEvidence` = le module a réellement quelque chose à montrer (un
-    /// compte configuré, un outil détecté, une source de coût…). En mode
-    /// automatique, un module suivi mais vide reste caché : c'est la détection
-    /// qui décide, jamais une hypothèse.
+    /// `hasEvidence` means the module really has something to show (a configured
+    /// account, a detected tool, a cost source). In automatic mode a followed but
+    /// empty module stays hidden: detection decides, never an assumption.
     public func isVisible(
         declared: ModuleVisibility,
         isFollowed: Bool,
@@ -97,8 +95,8 @@ public struct ModulePresentationResolver: Sendable {
     }
 }
 
-/// Lecture/écriture des réglages de présentation. Implémenté par le store
-/// JSON (`display.<module>.visibility`), jamais dupliqué ailleurs.
+/// Read and write of the presentation settings. Implemented by the JSON store
+/// (`display.<module>.visibility`), never duplicated elsewhere.
 public protocol ModuleVisibilitySettingsRepository: Sendable {
     func moduleVisibility(forModule id: String, default fallback: ModuleVisibility) -> ModuleVisibility
     func setModuleVisibility(_ visibility: ModuleVisibility, forModule id: String)

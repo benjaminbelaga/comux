@@ -55,12 +55,33 @@ struct BoundedProcessRunnerTests {
         #expect(Date().timeIntervalSince(start) < 3)
     }
 
+    /// A child that closes both outputs and keeps running: neither the
+    /// deadline nor a cancellation may leave it behind.
+    @Test("A child that closes its outputs and goes on is stopped all the same", arguments: [false, true])
+    func silentChildIsStopped(byCancelling: Bool) async throws {
+        let (exe, args) = sh("exec sleep 5 >&- 2>&-")
+        let run = Task {
+            try await BoundedProcessRunner().run(executable: exe, arguments: args,
+                                                 options: .init(timeout: byCancelling ? 60 : 1, terminationGrace: 0.3))
+        }
+        if byCancelling {
+            try await Task.sleep(for: .seconds(1))
+            run.cancel()
+        }
+        let error = await #expect(throws: ProcessRunError.self) { _ = try await run.value }
+        switch error {
+        case .timedOut: #expect(!byCancelling)
+        case .cancelled: #expect(byCancelling)
+        default: Issue.record("ended by itself")
+        }
+    }
+
     @Test("A missing executable fails to launch")
     func missingExecutable() async throws {
         let runner = BoundedProcessRunner()
         await #expect(throws: ProcessRunError.self) {
             _ = try await runner.run(
-                executable: "/nonexistent/cortex-does-not-exist", arguments: []
+                executable: "/nonexistent/comux-does-not-exist", arguments: []
             )
         }
     }

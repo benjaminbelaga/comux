@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import Cortex
+@testable import Comux
 @testable import Domain
 
 /// The resets sheet must not print a stale reading as a live percentage: a

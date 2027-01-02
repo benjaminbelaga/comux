@@ -130,36 +130,6 @@ public protocol CopilotSettingsRepository: ProviderSettingsRepository {
     func deleteGithubUsername()
 }
 
-/// Bedrock-specific settings repository, extending base ProviderSettingsRepository.
-/// Stores AWS profile name (not credentials) and region configuration.
-/// Tests can use UserDefaultsProviderSettingsRepository with test UserDefaults.
-/// App uses UserDefaultsProviderSettingsRepository.
-public protocol BedrockSettingsRepository: ProviderSettingsRepository {
-    // MARK: - AWS Profile
-
-    /// Gets the AWS profile name (empty = use default profile)
-    func awsProfileName() -> String
-
-    /// Sets the AWS profile name
-    func setAWSProfileName(_ name: String)
-
-    // MARK: - Regions
-
-    /// Gets the list of AWS regions to monitor for Bedrock usage
-    func bedrockRegions() -> [String]
-
-    /// Sets the list of AWS regions to monitor
-    func setBedrockRegions(_ regions: [String])
-
-    // MARK: - Budget
-
-    /// Gets the daily budget for quota calculations (nil = no budget set)
-    func bedrockDailyBudget() -> Decimal?
-
-    /// Sets the daily budget for quota calculations
-    func setBedrockDailyBudget(_ amount: Decimal?)
-}
-
 /// Status-line adapter kill-switch (D2 tranche, opt-in).
 /// Read through this narrow protocol so Domain never depends on the concrete
 /// JSON store. Tests provide a stub; production conformance lives on
@@ -210,37 +180,6 @@ public protocol KimiSettingsRepository: ProviderSettingsRepository {
 
     /// Sets the probe mode for Kimi
     func setKimiProbeMode(_ mode: KimiProbeMode)
-}
-
-/// MiniMax-specific settings repository, extending base ProviderSettingsRepository.
-/// Stores API key and region configuration for MiniMax Coding Plan quota monitoring.
-/// Tests can use UserDefaultsProviderSettingsRepository with test UserDefaults.
-/// App uses UserDefaultsProviderSettingsRepository.
-public protocol MiniMaxSettingsRepository: ProviderSettingsRepository {
-    /// Gets the API region (international or china, default: china for legacy compatibility)
-    /// (获取 API 区域设置，默认中国区以兼容旧版用户)
-    func minimaxRegion() -> MiniMaxRegion
-
-    /// Sets the API region (设置 API 区域)
-    func setMinimaxRegion(_ region: MiniMaxRegion)
-
-    /// Gets the environment variable name for MiniMax API key (empty = use default MINIMAX_API_KEY)
-    func minimaxAuthEnvVar() -> String
-
-    /// Sets the environment variable name for MiniMax API key
-    func setMinimaxAuthEnvVar(_ envVar: String)
-
-    /// Saves the MiniMax API key (for Settings UI input)
-    func saveMinimaxApiKey(_ key: String)
-
-    /// Retrieves the MiniMax API key
-    func getMinimaxApiKey() -> String?
-
-    /// Deletes the MiniMax API key
-    func deleteMinimaxApiKey()
-
-    /// Checks if a MiniMax API key is saved
-    func hasMinimaxApiKey() -> Bool
 }
 
 /// DeepSeek-specific settings repository, extending base ProviderSettingsRepository.
@@ -301,7 +240,7 @@ public protocol AlibabaSettingsRepository: ProviderSettingsRepository {
 
 /// Vercel AI Gateway-specific settings repository, extending base ProviderSettingsRepository.
 /// Production settings use `JSONSettingsRepository`; the UserDefaults implementation
-/// remains available as a legacy migration adapter and isolated test repository.
+/// remains available as an isolated test repository.
 public protocol VercelSettingsRepository: ProviderSettingsRepository {
     /// Gets the environment variable name for the AI Gateway API key (empty = use default AI_GATEWAY_API_KEY)
     func vercelAuthEnvVar() -> String

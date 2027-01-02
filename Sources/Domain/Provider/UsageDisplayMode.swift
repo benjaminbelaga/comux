@@ -18,4 +18,13 @@ public enum UsageDisplayMode: String, Sendable, Equatable, CaseIterable {
         case .pace: "Remaining"
         }
     }
+
+    /// The name of the choice in Settings.
+    public var choiceLabel: String {
+        switch self {
+        case .remaining: "Remaining"
+        case .used: "Used"
+        case .pace: "Pace"
+        }
+    }
 }

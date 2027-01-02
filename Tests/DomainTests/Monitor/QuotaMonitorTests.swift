@@ -1281,7 +1281,7 @@ struct QuotaMonitorTests {
         #expect(monitor.provider(for: "codex") == nil)
     }
 
-    // MARK: - Follow / Unfollow / Replace (activation à la demande)
+    // MARK: - Follow / Unfollow / Replace (activation on demand)
 
     @Test
     func `follow instantiates a missing provider through the factory and starts it`() {
@@ -1356,7 +1356,7 @@ struct QuotaMonitorTests {
         // When
         monitor.unfollow(providerId: "codex")
 
-        // Then — rétention : la ligne et son relevé restent, la collecte s'arrête.
+        // Then: retention, the row and its reading stay, collection stops.
         #expect(monitor.provider(for: "codex") != nil)
         #expect(codex.snapshot != nil)
         #expect(monitor.enabledProviders.isEmpty)
@@ -1369,7 +1369,7 @@ struct QuotaMonitorTests {
         let first = CodexProvider(probe: MockUsageProbe(), settingsRepository: settings)
         let monitor = makeMonitor(providers: AIProviders(providers: [first]))
 
-        // When — changement de source : nouvelle instance pour le même id.
+        // When: source change, a new instance for the same id.
         let second = CodexProvider(probe: CountingUsageProbe(providerId: "codex"), settingsRepository: settings)
         monitor.replaceProvider(second)
 

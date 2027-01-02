@@ -13,34 +13,13 @@ struct BailianProfileProjectionTests {
     func roundTrip() {
         let descriptor = AccountDescriptor(
             providerId: "qwen", label: "Token Plan",
-            profile: .bailianProfile("cortex-monitor"), source: .native
+            profile: .bailianProfile("comux-monitor")
         )
         let config = ProviderAccountConfig.from(descriptor: descriptor, accountId: "default")
-        #expect(config.probeConfig["bailianProfile"] == "cortex-monitor")
+        #expect(config.probeConfig["bailianProfile"] == "comux-monitor")
         let readBack = config.descriptor(providerId: "qwen")
-        #expect(readBack.profile == .bailianProfile("cortex-monitor"))
-        #expect(readBack.source == .native)
+        #expect(readBack.profile == .bailianProfile("comux-monitor"))
         #expect(readBack.uuid == descriptor.uuid)
-    }
-
-    @Test("Switching to a non-bailian profile clears the stale key")
-    func clearsStaleKey() {
-        let first = ProviderAccountConfig.from(
-            descriptor: AccountDescriptor(
-                providerId: "qwen", label: "Token Plan",
-                profile: .bailianProfile("cortex-monitor"), source: .native),
-            accountId: "default"
-        )
-        let switched = ProviderAccountConfig.from(
-            descriptor: AccountDescriptor(
-                providerId: "qwen", label: "Token Plan",
-                profile: .routerAlias("QWEN"), source: .router),
-            accountId: "default",
-            preserving: first.probeConfig
-        )
-        #expect(switched.probeConfig["bailianProfile"] == nil)
-        #expect(switched.probeConfig["routerAlias"] == "QWEN")
-        #expect(switched.descriptor(providerId: "qwen").profile == .routerAlias("QWEN"))
     }
 
     @Test("localPath is nil for a bailian profile (it is a name, not a directory)")

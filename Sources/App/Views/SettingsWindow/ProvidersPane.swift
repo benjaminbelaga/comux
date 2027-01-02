@@ -201,18 +201,6 @@ private struct ProviderDetailView: View {
                 .padding(.bottom, 6)
 
                 if provider.isEnabled {
-                    if ["claude", "codex", "qwen"].contains(provider.id) {
-                        SettingsCard {
-                            Text("Quota source").font(.headline)
-                            Picker("Source", selection: Binding(
-                                get: { provider is RouterBackedProvider ? QuotaSourceMode.router : .autonomous },
-                                set: { mode in Task { await catalog.setSource(providerId: provider.id, mode: mode) } }
-                            )) {
-                                Text("Directe (cet ordinateur)").tag(QuotaSourceMode.autonomous)
-                                Text("llm-router").tag(QuotaSourceMode.router)
-                            }
-                        }
-                    }
                     if let multi = provider as? any MultiAccountProvider,
                        ProviderCatalog.addableAccountIDs.contains(provider.id) {
                         AccountManagementCard(provider: multi, monitor: monitor)
@@ -243,11 +231,11 @@ private struct ProviderDetailView: View {
     private var qwenConfiguration: some View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Console Alibaba · Token Plan").font(.headline)
-                TextField("Profil Bailian", text: $bailianProfile)
+                Text("Alibaba console · Token Plan").font(.headline)
+                TextField("Bailian profile", text: $bailianProfile)
                 Picker("Console", selection: $consoleSite) {
                     Text("International").tag("international")
-                    Text("Chine").tag("domestic")
+                    Text("China").tag("domestic")
                 }.onChange(of: consoleSite) { _, site in
                     consoleRegion = site == "domestic" ? "cn-beijing" : "ap-southeast-1"
                 }
@@ -357,14 +345,14 @@ private struct ProviderDetailView: View {
         .buttonStyle(.plain)
     }
 
-    /// Provider-level preferred LLM (Ben 2026-09-23): chosen once here, shown
+    /// Provider-level preferred LLM: chosen once here, shown
     /// ONCE on the provider's overview header — never repeated per account row.
-    /// A display preference only; routing stays llm-router's decision (bible §6).
+    /// A display preference only.
     private var preferredModelCard: some View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsFieldLabel(text: "PREFERRED MODEL")
-                Text("The LLM logo shown once next to this provider in the overview. A display preference — routing is still decided by llm-router.")
+                Text("The LLM logo shown once next to this provider in the overview. A display preference only.")
                     .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
                     .foregroundStyle(theme.textTertiary)
                     .padding(.bottom, 4)
@@ -400,102 +388,29 @@ private struct ProviderDetailView: View {
     /// The provider-specific config card, when one exists.
     @ViewBuilder
     private var configCard: some View {
-        if let routerProvider = provider as? RouterBackedProvider {
-            RouterProviderConfigCard(provider: routerProvider)
-        } else {
-            switch provider.id {
-            case "claude":
-                ClaudeConfigCard(monitor: monitor)
-            case "codex":
-                CodexConfigCard(monitor: monitor)
-            case "kimi":
-                KimiConfigCard(monitor: monitor)
-            case "minimax":
-                MiniMaxConfigCard(monitor: monitor)
-            case "deepseek":
-                DeepSeekConfigCard(monitor: monitor)
-            case "qwen":
-                AlibabaConfigCard(monitor: monitor)
-            case "vercel-gateway":
-                VercelConfigCard(monitor: monitor)
-            case "copilot":
-                CopilotConfigCard(monitor: monitor)
-            case "zai":
-                ZaiConfigCard(monitor: monitor)
-            case "bedrock":
-                BedrockConfigCard(monitor: monitor)
-            default:
-                if let extProvider = provider as? ExtensionProvider, extProvider.manifest.hasConfig {
-                    ExtensionConfigCard(
-                        provider: extProvider,
-                        configRepository: AppSettings.shared.extensionConfig
-                    )
-                }
-            }
-        }
-    }
-}
-
-/// Read-only status for quota identities owned by llm-router. Credential and
-/// roster mutations happen in their canonical CLIs; Cortex is a consumer.
-private struct RouterProviderConfigCard: View {
-    let provider: RouterBackedProvider
-
-    @Environment(\.appTheme) private var theme
-
-    var body: some View {
-        SettingsCard {
-            VStack(alignment: .leading, spacing: 12) {
-                SettingsFieldLabel(text: "LLM-ROUTER QUOTA SOURCE")
-
-                HStack {
-                    Image(systemName: "point.3.connected.trianglepath.dotted")
-                        .foregroundStyle(theme.accentPrimary)
-                    Text(provider.routerProviderId)
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(theme.textPrimary)
-                    Spacer()
-                    Text("Read only")
-                        .font(.system(size: 10, weight: .semibold, design: theme.fontDesign))
-                        .foregroundStyle(theme.textTertiary)
-                }
-
-                if provider.accounts.isEmpty {
-                    Text("Accounts appear after the first validated v2 snapshot.")
-                        .font(.system(size: 11, design: theme.fontDesign))
-                        .foregroundStyle(theme.textTertiary)
-                } else {
-                    ForEach(provider.accounts) { account in
-                        HStack(alignment: .top, spacing: 8) {
-                            Circle()
-                                .fill(provider.accountSnapshots[account.accountId] == nil
-                                    ? theme.statusDepleted
-                                    : theme.statusHealthy)
-                                .frame(width: 7, height: 7)
-                                .padding(.top, 4)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(account.displayName)
-                                    .font(.system(size: 11, weight: .semibold, design: theme.fontDesign))
-                                    .foregroundStyle(theme.textPrimary)
-                                if let email = account.email {
-                                    Text(email)
-                                        .font(.system(size: 10, design: theme.fontDesign))
-                                        .foregroundStyle(theme.textTertiary)
-                                }
-                                if let error = provider.lastGroupErrors[account.accountId] {
-                                    Text(error)
-                                        .font(.system(size: 10, design: theme.fontDesign))
-                                        .foregroundStyle(theme.statusDepleted)
-                                }
-                            }
-                            Spacer()
-                        }
-                    }
-                }
-
-                Text("Manage credentials with the provider CLI; llm-router publishes aliases, freshness, and quota windows to Cortex.")
-                    .font(.system(size: 10, design: theme.fontDesign))
-                    .foregroundStyle(theme.textTertiary)
+        switch provider.id {
+        case "claude":
+            ClaudeConfigCard(monitor: monitor)
+        case "codex":
+            CodexConfigCard(monitor: monitor)
+        case "kimi":
+            KimiConfigCard(monitor: monitor)
+        case "deepseek":
+            DeepSeekConfigCard(monitor: monitor)
+        case "qwen":
+            AlibabaConfigCard(monitor: monitor)
+        case "vercel-gateway":
+            VercelConfigCard(monitor: monitor)
+        case "copilot":
+            CopilotConfigCard(monitor: monitor)
+        case "zai":
+            ZaiConfigCard(monitor: monitor)
+        default:
+            if let extProvider = provider as? ExtensionProvider, extProvider.manifest.hasConfig {
+                ExtensionConfigCard(
+                    provider: extProvider,
+                    configRepository: AppSettings.shared.extensionConfig
+                )
             }
         }
     }

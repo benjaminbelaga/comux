@@ -1,6 +1,6 @@
 import Foundation
 
-/// The accent color Cortex sends to Notify! for a quota status.
+/// The accent color Comux sends to Notify! for a quota status.
 ///
 /// These are the same four colors the Mac uses (`BaseTheme.defaultStatus*`),
 /// written as hex because Domain has no view layer and the gateway wants
@@ -19,7 +19,7 @@ public extension QuotaStatus {
     }
 }
 
-/// SF Symbols Cortex asks Notify! to draw. Named here rather than inline so
+/// SF Symbols Comux asks Notify! to draw. Named here rather than inline so
 /// the tile and the widget cannot drift apart.
 public enum NotifySymbol {
     /// The tile and widget icon. A gauge reads correctly at both sizes and does

@@ -1,16 +1,13 @@
 import Testing
 import Foundation
 import Domain
-@testable import Cortex
+@testable import Comux
 
-/// C4-3 contract tests (review critique 2026-09-16 §5): pins the SERVICE-level
-/// invariants — typed failure for a missing adapter, cancellation clearing the
-/// task slot, forget removing tracking only, reconnect preserving identity,
-/// and the task table being cleaned on EVERY stream exit path. The
-/// adapter-level invariants (terminal launched ≠ connected, typed-email ≠
-/// read identity, mismatch ⇒ no registrar call, register-only-after-confirm)
-/// live in `ClaudeAccountAdapterTests` / `CodexAccountAdapterTests` /
-/// `RouterRegistrarCLITests`; this suite pins the façade that routes to them.
+/// Contract tests pinning the SERVICE-level invariants: typed failure for a
+/// missing adapter, cancellation clearing the task slot, forget removing tracking
+/// only, reconnect preserving identity, and the task table cleaned on EVERY stream
+/// exit path. Adapter-level invariants (terminal launched is not connected,
+/// register only after confirmation) live in the adapter suites.
 @Suite("AccountEnrolmentService contract")
 @MainActor
 struct AccountEnrolmentServiceTests {
@@ -108,8 +105,7 @@ struct AccountEnrolmentServiceTests {
     ) -> AccountDescriptor {
         AccountDescriptor(
             uuid: uuid, providerId: providerId, label: "T",
-            profile: .claudeConfigDir("/tmp/cortex-test/.claude"),
-            source: .native
+            profile: .claudeConfigDir("/tmp/comux-test/.claude")
         )
     }
 
@@ -130,8 +126,7 @@ struct AccountEnrolmentServiceTests {
             codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
         let intent = EnrolmentIntent(
-            descriptor: descriptor(providerId: "mystery-tool"),
-            targetSource: .native
+            descriptor: descriptor(providerId: "mystery-tool")
         )
         let states = await Self.drain(service.enrol(intent: intent))
         guard case let .failed(_, error) = states.last else {
@@ -160,7 +155,7 @@ struct AccountEnrolmentServiceTests {
         )
         let qwen = descriptor(providerId: "qwen")
         let states = await Self.drain(service.enrol(intent: EnrolmentIntent(
-            descriptor: qwen, targetSource: .native
+            descriptor: qwen
         )))
         #expect(await alibaba.state.enrolCalls == 1)
         #expect(states.count == 2)
@@ -176,7 +171,7 @@ struct AccountEnrolmentServiceTests {
         // The scripted adapter returns a canned identity; receiving it proves a
         // bailian profile resolved to the qwen adapter instead of the
         // `default: return nil` path used for profiles no adapter owns.
-        let identity = await service.verifyIdentity(profile: .bailianProfile("cortex-monitor"))
+        let identity = await service.verifyIdentity(profile: .bailianProfile("comux-monitor"))
         #expect(identity?.email == "read@example.com")
     }
 
@@ -197,7 +192,7 @@ struct AccountEnrolmentServiceTests {
             claudeAdapter: adapter, codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
         let states = await Self.drain(service.enrol(intent: EnrolmentIntent(
-            descriptor: d, targetSource: .native
+            descriptor: d
         )))
         #expect(states.count == 3)
         #expect(await adapter.state.enrolCalls == 1)
@@ -217,7 +212,7 @@ struct AccountEnrolmentServiceTests {
             codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
         _ = await Self.drain(service.enrol(intent: EnrolmentIntent(
-            descriptor: d, targetSource: .native
+            descriptor: d
         )))
         if case .quotaPending = service.states[d.uuid] {} else {
             Issue.record("states[uuid] should hold the last observed state (quotaPending)")
@@ -252,7 +247,7 @@ struct AccountEnrolmentServiceTests {
         let service = AccountEnrolmentService(
             claudeAdapter: adapter, codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
-        let stream = service.enrol(intent: EnrolmentIntent(descriptor: d, targetSource: .native))
+        let stream = service.enrol(intent: EnrolmentIntent(descriptor: d))
         let collector = Task { await Self.drain(stream) }
         // Let the scripted state flow and the park happen.
         try? await Task.sleep(for: .milliseconds(300))
@@ -273,7 +268,7 @@ struct AccountEnrolmentServiceTests {
             claudeAdapter: ScriptedAdapter(providerId: "claude", script: [.profileDetected(d)]),
             codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
-        _ = await Self.drain(service.enrol(intent: EnrolmentIntent(descriptor: d, targetSource: .native)))
+        _ = await Self.drain(service.enrol(intent: EnrolmentIntent(descriptor: d)))
         #expect(service.states[d.uuid] != nil)
         service.forget(uuid: d.uuid)
         #expect(service.states[d.uuid] == nil)
@@ -288,7 +283,7 @@ struct AccountEnrolmentServiceTests {
             claudeAdapter: ScriptedAdapter(providerId: "claude", script: [.quotaPending(d)]),
             codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
-        _ = await Self.drain(service.enrol(intent: EnrolmentIntent(descriptor: d, targetSource: .native)))
+        _ = await Self.drain(service.enrol(intent: EnrolmentIntent(descriptor: d)))
         #expect(!service.hasActiveTask(for: d.uuid))
     }
 
@@ -313,7 +308,7 @@ struct AccountEnrolmentServiceTests {
             codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
         let states = await Self.drain(service.enrol(intent: EnrolmentIntent(
-            descriptor: d, targetSource: .native
+            descriptor: d
         )))
         guard case let .quotaUnavailable(_, reason) = states.last else {
             Issue.record("expected quotaUnavailable, got \(String(describing: states.last))")
@@ -336,7 +331,7 @@ struct AccountEnrolmentServiceTests {
             codexAdapter: ScriptedAdapter(providerId: "codex", script: [])
         )
         let states = await Self.drain(service.enrol(intent: EnrolmentIntent(
-            descriptor: d, targetSource: .native
+            descriptor: d
         )))
         guard case .failed = states.last else {
             Issue.record("expected failed, got \(String(describing: states.last))")

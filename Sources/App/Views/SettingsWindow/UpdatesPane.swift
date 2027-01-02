@@ -2,8 +2,8 @@ import SwiftUI
 import Domain
 import Infrastructure
 
-/// Updates pane: Sparkle auto-update controls. In non-Sparkle builds the
-/// pane explains that updates are unavailable.
+/// Updates pane. Comux does not update itself: the pane says how to get the next
+/// version. Builds made with `ENABLE_SPARKLE` show the automatic controls instead.
 struct UpdatesPane: View {
     @Environment(\.appTheme) private var theme
     @State private var settings = AppSettings.shared
@@ -33,15 +33,22 @@ struct UpdatesPane: View {
         }
     }
 
+    private static let releases = URL(string: "https://github.com/benjaminbelaga/comux/releases/latest")!
+
     private var unavailableCard: some View {
         SettingsCard {
-            HStack(spacing: 6) {
-                Image(systemName: "hammer.fill")
-                    .font(.system(size: 10))
-                Text("Updates unavailable in debug builds")
-                    .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Comux does not update itself.")
+                    .font(.system(size: 12, weight: .semibold, design: theme.fontDesign))
+                    .foregroundStyle(theme.textPrimary)
+                Text("With Homebrew, run: brew upgrade comux")
+                    .textSelection(.enabled)
+                Link("Or download the latest version", destination: Self.releases)
+                    .foregroundStyle(theme.accentPrimary)
             }
-            .foregroundStyle(theme.textTertiary)
+            .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
+            .foregroundStyle(theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

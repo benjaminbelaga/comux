@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Extra socket names come from settings (`integration.tmuxSocketNames`);
 /// the default socket is always counted. No machine-specific socket is
-/// hardcoded here — legacy machines seed their socket via migration.
+/// hardcoded here.
 public enum TmuxSessionCounter {
     private actor Cache {
         var entry: (at: Date, value: Int)?

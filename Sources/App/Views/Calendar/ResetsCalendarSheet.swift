@@ -1,7 +1,7 @@
 import SwiftUI
 import Domain
 
-/// Per-provider 7-day reset timeline (T8, Ben 2026-08-19).
+/// Per-provider 7-day reset timeline .
 ///
 /// Tap a row in the dashboard → sheet slides up showing every quota
 /// window for that provider positioned on a 7-day strip. Tick marks
@@ -18,33 +18,27 @@ struct ResetsCalendarSheet: View {
     var onClose: (() -> Void)? = nil
     /// Set for API-key providers (Ollama, OpenCode Go, Command Code): enrols
     /// the key on the pasteboard as another account — the two-click path
-    /// (open provider → add) Ben asked for on 2026-09-25.
+    /// (open provider → add) needed here.
     var onAddAccountFromPasteboard: (() -> Void)? = nil
-    /// Destructive removal of the shown provider (or account) from Cortex.
-    /// Never touches the underlying tool/CLI profile — only Cortex's tracking.
+    /// Destructive removal of the shown provider (or account) from Comux.
+    /// Never touches the underlying tool/CLI profile — only Comux's tracking.
     var onRemove: (() -> Void)? = nil
     /// Opens the provider's real web console (billing / usage / login). Lives
-    /// here, not on the footer's Dashboard button, which opens Cortex's own
-    /// window (Ben 2026-09-26).
+    /// here, not on the footer's Dashboard button, which opens Comux's own
+    /// window.
     var onOpenConsole: (() -> Void)? = nil
 
     @Environment(\.appTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     /// Inline two-step confirmation. A system `.confirmationDialog` is a modal
     /// presentation that greys out and wedges an NSPopover-backed MenuBarExtra
-    /// (same class as the `.sheet` bug, Ben 2026-08-24). Symptoms reported
+    /// (same class as the `.sheet` bug). Symptoms reported
     /// 2026-09-26: "Remove" did nothing and "Cancel" closed the whole block.
     /// The destructive intent is confirmed in place, inside the sheet.
     @State private var confirmingRemove = false
 
     private let windowStart: Date = Calendar.current.startOfDay(for: Date())
     private let windowEnd: Date = Calendar.current.startOfDay(for: Date()).addingTimeInterval(7 * 24 * 3600)
-
-    /// Both ends of the failover chain show the same live panel: the Go pool
-    /// (tier 1) and Ollama Cloud (tier 2) are one chain, seen from either row.
-    static func showsFailoverChain(providerId: String) -> Bool {
-        providerId == "opencode-go" || providerId == "ollama"
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -57,9 +51,6 @@ struct ResetsCalendarSheet: View {
                     windowEnd: windowEnd,
                     theme: theme
                 )
-            }
-            if Self.showsFailoverChain(providerId: snapshot.providerId) {
-                FailoverChainCard()
             }
             footer
         }
@@ -146,7 +137,7 @@ struct ResetsCalendarSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             if confirmingRemove {
                 // Inline confirmation — never a system modal inside the popover.
-                Text("Remove \u{201C}\(snapshot.providerName)\u{201D} from Cortex? Only Cortex's tracking is removed — your tool profile and credentials stay intact.")
+                Text("Remove \u{201C}\(snapshot.providerName)\u{201D} from Comux? Only Comux's tracking is removed — your tool profile and credentials stay intact.")
                     .font(theme.font(size: 10))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -183,7 +174,7 @@ struct ResetsCalendarSheet: View {
                         Button(role: .destructive) {
                             withAnimation(.easeOut(duration: 0.12)) { confirmingRemove = true }
                         } label: {
-                            Label("Remove from Cortex", systemImage: "trash")
+                            Label("Remove from Comux", systemImage: "trash")
                         }
                     }
                     Button("Close") {

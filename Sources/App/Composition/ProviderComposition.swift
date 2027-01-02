@@ -2,65 +2,47 @@ import Foundation
 import Domain
 import Infrastructure
 
-/// **ProviderComposition** — SEUL endroit où les providers Cortex sont
-/// instanciés et assemblés. La source est unique : le catalogue canonique
-/// (`ProviderCatalog`). La composition ne connaît AUCUNE liste parallèle —
-/// chaque descripteur porte son `runtime` (router, natif, ou résolu).
+/// **ProviderComposition**: the only place where providers are instantiated and
+/// assembled, from the canonical catalogue (`ProviderCatalog`). There is no
+/// parallel list.
 ///
-/// Deux responsabilités de couche : la composition construit les instances ;
-/// l'état par provider (réglages, snapshot, comptes) appartient au store /
-/// monitor. Ajouter un provider = un descripteur dans le catalogue + un
-/// constructeur natif si nécessaire — `knownCatalogIDs` et le test
-/// d'invariant `catalogIsExhaustivelyMapped` échouent sinon.
+/// The composition builds instances; per-provider state (settings, snapshot,
+/// accounts) belongs to the store and the monitor. Adding a provider means a
+/// catalogue descriptor plus a native constructor when needed, otherwise
+/// `knownCatalogIDs` and the `catalogIsExhaustivelyMapped` test fail.
 ///
 /// Marked `@MainActor` because every provider type it builds
-/// (`RouterBackedProvider`, `GeminiProvider`, etc.) is `@MainActor`-isolated.
+/// (`ClaudeProvider`, `GeminiProvider`, etc.) is `@MainActor`-isolated.
 @MainActor
 public struct ProviderComposition {
 
-    private let routerSnapshotClient: any RouterQuotaSnapshotProviding
     private let settingsRepository: JSONSettingsRepository
 
     /// The settings file live-reload watchers observe. Nil under test, where a
     /// per-provider `DispatchSource` on rapidly created/destroyed fixtures adds
     /// no value and destabilises the shared App test host.
     private var watchedSettingsURL: URL? {
-        CortexRuntime.isTesting ? nil : settingsRepository.settingsFileURL
+        ComuxRuntime.isTesting ? nil : settingsRepository.settingsFileURL
     }
-    private let routerAvailability: any LLMRouterAvailabilityChecking
-    private let sourceModeResolver: QuotaSourceResolver
-    private let defaultSourceMode: QuotaSourceMode
 
-    public init(
-        routerSnapshotClient: any RouterQuotaSnapshotProviding,
-        settingsRepository: JSONSettingsRepository,
-        routerAvailability: any LLMRouterAvailabilityChecking = LLMRouterAvailability(),
-        sourceModeResolver: QuotaSourceResolver = QuotaSourceResolver(),
-        defaultSourceMode: QuotaSourceMode = .autonomous
-    ) {
-        self.routerSnapshotClient = routerSnapshotClient
+    public init(settingsRepository: JSONSettingsRepository) {
         self.settingsRepository = settingsRepository
-        self.routerAvailability = routerAvailability
-        self.sourceModeResolver = sourceModeResolver
-        self.defaultSourceMode = defaultSourceMode
     }
 
-    /// Assembles la liste des providers suivis. Fully synchronous and
-    /// side-effect-free (C4-2) : configuration + catalogue → providers.
+    /// Assembles the followed providers. Fully synchronous and side-effect-free:
+    /// configuration + catalogue gives providers.
     ///
-    /// Un descripteur optionnel n'est instancié que si son suivi est activé
-    /// (`providers.<id>.isEnabled`) : aucune sonde payée au démarrage pour un
-    /// module que l'utilisateur n'utilise pas. Les descripteurs non optionnels
-    /// sont toujours instanciés — couper leur suivi arrête la collecte sans
-    /// faire disparaître la ligne ni son dernier relevé.
+    /// An optional descriptor is instantiated only when it is followed
+    /// (`providers.<id>.isEnabled`), so no probe is paid at launch for an unused
+    /// module. Other descriptors are always instantiated: turning follow off stops
+    /// collection without removing the row or its last reading.
     public func compose() -> [any AIProvider] {
         ProviderCatalog.all.compactMap { instantiateIfFollowed(descriptor: $0) }
     }
 
-    /// Construit UN provider à la demande, sans le gate de suivi. C'est le
-    /// point d'entrée de l'activation immédiate depuis le catalogue `+` : la
-    /// composition a déjà tourné au lancement, donc activer un module doit
-    /// l'instancier et l'ajouter au monitor sans redémarrer l'app.
+    /// Builds ONE provider on demand, without the follow gate. Used for immediate
+    /// activation from the `+` catalogue: composition already ran at launch, so the
+    /// module must be instantiated and added to the monitor without a restart.
     public func makeProvider(id: String) -> (any AIProvider)? {
         guard let descriptor = ProviderCatalog.descriptor(forId: id) else {
             AppLog.providers.error(
@@ -71,25 +53,16 @@ public struct ProviderComposition {
         return instantiate(descriptor)
     }
 
-    /// Explicit, app-lifecycle-owned warm-up for the router availability cache
-    /// (60 s TTL). Fire-and-forget by design, but owned by the CALLER — the
-    /// composition itself stays pure.
-    public func warmRouterAvailability() {
-        let now = Date()
-        Task.detached(priority: .background) { [routerAvailability] in
-            _ = await routerAvailability.checkAvailability(now: now)
-        }
-    }
-
     /// The exact set of catalog ids this composition knows how to instantiate.
     /// C4 invariant (critique 2026-09-16): `ProviderCatalog.all` ids MUST equal
     /// this set — tested by `catalogIsExhaustivelyMapped`, and every id must
     /// instantiate once when followed (`everyCatalogIdInstantiatesWhenFollowed`).
     /// A catalog entry with no mapping fails CI instead of silently vanishing.
     public static let knownCatalogIDs: Set<String> = [
-        "claude", "codex", "kimi", "qwen", "glm", "minimax",
+        "claude", "codex", "qwen",
         "gemini", "antigravity", "copilot", "opencode-go", "commandcode", "ollama",
-        "bedrock", "local", "ampcode", "kiro", "cursor",
+        "kimi", "zai",
+        "ampcode", "kiro", "cursor",
         "deepseek", "vercel-gateway", "mistral", "omp", "grok",
     ]
 
@@ -97,11 +70,10 @@ public struct ProviderComposition {
 
     private func instantiateIfFollowed(descriptor: ProviderDescriptor) -> (any AIProvider)? {
         // Honour `providers.<id>.isEnabled == false` for ANY provider, not only
-        // optional connectors. This is what makes "Remove from Cortex" stick:
-        // the removal path persists the flag, and the next composition must skip
-        // the row instead of resurrecting it (Ben 2026-09-26: "je me retrouve
-        // avec ça beaucoup plus tard"). Default is `true`, so nothing changes
-        // until a provider is explicitly disabled (seeded roster or user action).
+        // optional connectors. This is what makes "Remove from Comux" stick: the
+        // removal path persists the flag, and the next composition must skip the row
+        // instead of resurrecting it. Default is `true`, so nothing changes until a
+        // provider is explicitly disabled.
         if !isEnabled(id: descriptor.id) {
             AppLog.providers.debug(
                 "Skipping provider \(descriptor.id) — isEnabled is false"
@@ -115,93 +87,12 @@ public struct ProviderComposition {
         settingsRepository.isEnabled(forProvider: id, defaultValue: true)
     }
 
-    // MARK: - Instantiation (runtime)
+    // MARK: - Instantiation
 
-    /// Décision unique par descripteur. `routerOrNative` consulte le
-    /// `sourceMode` configuré (résolution pure, sans I/O) : une installation
-    /// autonome sonde nativement, une installation routeur lit le snapshot
-    /// partagé. Le mode effectif retombe sur `.autonomous` quand le routeur
-    /// n'est pas disponible — la dégradation visible est portée par la ligne
-    /// (cf. `QuotaSourceModeResolution`), pas par une exception de composition.
-    private func instantiate(_ descriptor: ProviderDescriptor) -> (any AIProvider)? {
-        switch descriptor.runtime {
-        case let .router(backing):
-            return makeRouterProvider(descriptor, backing: backing)
-        case .native:
-            return makeNativeProvider(descriptor)
-        case let .routerOrNative(backing):
-            if resolvedSourceMode(for: descriptor) == .router {
-                return makeRouterProvider(descriptor, backing: backing)
-            }
-            return makeNativeProvider(descriptor)
-        }
-    }
-
-    /// Constructeur des lignes servies par le snapshot llm-router. Toutes les
-    /// métadonnées d'affichage viennent du descripteur — jamais de dérive.
-    /// Exception : l'id `local` lit son router id depuis les réglages
-    /// (`providers.local.routerProviderId`) ; nil = pas de ligne (aucun id
-    /// fabriqué — la migration écrit la valeur détectée sur les machines
-    /// qui la déclarent).
-    private func makeRouterProvider(
-        _ descriptor: ProviderDescriptor,
-        backing: ProviderDescriptor.RouterBacking
-    ) -> (any AIProvider)? {
-        let routerProviderId: String
-        if descriptor.id == "local" {
-            guard let configured = settingsRepository.localRouterProviderId() else {
-                AppLog.providers.debug(
-                    "Skipping local provider — no providers.local.routerProviderId configured"
-                )
-                return nil
-            }
-            routerProviderId = configured
-        } else {
-            routerProviderId = backing.routerProviderId
-        }
-        return RouterBackedProvider(
-            id: descriptor.id,
-            name: descriptor.name,
-            routerProviderId: routerProviderId,
-            cliCommand: descriptor.cliCommand,
-            dashboardURL: descriptor.dashboardURL,
-            statusPageURL: descriptor.statusPageURL,
-            source: routerSnapshotClient,
-            settingsRepository: settingsRepository,
-            dailyUsageAnalyzer: backing.dailyUsage ? ClaudeDailyUsageAnalyzer() : nil,
-            passProbe: backing.guestPassEnabled ? ClaudePassProbe() : nil,
-            guestPassEnabled: backing.guestPassEnabled,
-            nativeFallbackProbe: Self.nativeFallbackProbe(for: descriptor.id, settings: settingsRepository)
-        )
-    }
-
-    /// Live probe used when the router only publishes a `manual` placeholder
-    /// for this provider. Alibaba's console (`bl console call …/tokenplan/`) is
-    /// authoritative and reachable headlessly, so a stale router entry never
-    /// leaves the row frozen at 100 %.
-    static func nativeFallbackProbe(
-        for id: String,
-        settings: JSONSettingsRepository
-    ) -> (@MainActor () -> any UsageProbe)? {
-        switch id {
-        case "qwen":
-            return { [settings] in
-                let config = settings.accounts(forProvider: "qwen").first
-                return QwenPlanUsageProbe(
-                    profile: config?.probeConfig["bailianProfile"] ?? "default",
-                    site: config?.probeConfig["consoleSite"] ?? "international",
-                    region: config?.probeConfig["consoleRegion"] ?? "ap-southeast-1"
-                )
-            }
-        default:
-            return nil
-        }
-    }
-
-    /// Native (autonomous) constructors. The switch is keyed by catalog id and
+    /// Constructors. The switch is keyed by catalog id and
     /// the `default` branch is LOUD: an unmapped descriptor is a programming
     /// error caught by `catalogIsExhaustivelyMapped` in CI, never a silent drop.
-    private func makeNativeProvider(_ descriptor: ProviderDescriptor) -> (any AIProvider)? {
+    private func instantiate(_ descriptor: ProviderDescriptor) -> (any AIProvider)? {
         switch descriptor.id {
         case "claude":
             return ClaudeProvider(
@@ -257,6 +148,15 @@ public struct ProviderComposition {
                 internalProbe: CopilotInternalAPIProbe(settingsRepository: settingsRepository),
                 settingsRepository: settingsRepository
             )
+        case "kimi":
+            let reader = KimiCookieTokenProvider(pasted: { [settingsRepository] in
+                settingsRepository.getKimiAuth()
+            })
+            return KimiProvider(probe: KimiUsageProbe(tokenProvider: reader),
+                                settingsRepository: settingsRepository)
+        case "zai":
+            return ZaiProvider(probe: ZaiUsageProbe(settingsRepository: settingsRepository),
+                               settingsRepository: settingsRepository)
         case "ampcode":
             return AmpCodeProvider(probe: AmpCodeUsageProbe(), settingsRepository: settingsRepository)
         case "kiro":
@@ -295,17 +195,5 @@ public struct ProviderComposition {
             )
             return nil
         }
-    }
-
-    /// Résolution pure du mode de source pour un descripteur bi-mode.
-    private func resolvedSourceMode(for descriptor: ProviderDescriptor) -> QuotaSourceMode {
-        guard descriptor.supportedModes.count > 1 else {
-            return descriptor.supportedModes.first ?? .autonomous
-        }
-        return sourceModeResolver.configuredMode(
-            providerId: descriptor.id,
-            accounts: settingsRepository.accounts(forProvider: descriptor.id),
-            globalDefault: defaultSourceMode
-        )
     }
 }

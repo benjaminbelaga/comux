@@ -15,21 +15,11 @@ public enum OverviewBuilder {
     @MainActor
     public static func build(providers: [any AIProvider]) -> [ProviderSnapshot] {
         providers.filter(\.isEnabled).flatMap { provider -> [ProviderSnapshot] in
-            let resource = (provider as? any RouterResourceReporting)?.routerResource
             if let multi = provider as? any MultiAccountProvider, !multi.accounts.isEmpty {
                 return multi.accounts.map { account in
-                    // Per-account refresh lifecycle (ClaudeProvider) unioned
-                    // with per-account group errors (router-backed providers):
-                    // group errors carry warnings even when a snapshot exists.
                     let refreshState = multi.accountRefreshStates[account.accountId] ?? .idle
-                    let accountError = (provider as? any GroupErrorReporting)?
-                        .lastGroupErrors[account.accountId]
-                        ?? (provider as? any GroupErrorReporting)?
-                        .lastGroupErrors[account.displayName]
                     let authState = (provider as? any AccountStateReporting)?
                         .accountAuthStates[account.accountId] ?? .unknown
-                    let errorClass = (provider as? any AccountErrorClassReporting)?
-                        .accountErrorClasses[account.accountId]
                     guard let snapshot = multi.accountSnapshots[account.accountId] else {
                         // Missing/expired expected accounts stay visible as
                         // warnings; they must not become fake healthy rows.
@@ -41,12 +31,9 @@ public enum OverviewBuilder {
                             accountEmail: account.email,
                             windows: [],
                             isSyncing: refreshState == .refreshing,
-                            errorMessage: accountError
-                                ?? refreshState.errorMessage
+                            errorMessage: refreshState.errorMessage
                                 ?? provider.lastError?.localizedDescription,
-                            errorClass: errorClass,
-                            authState: authState,
-                            resource: resource
+                            authState: authState
                         )
                     }
                     return row(
@@ -57,15 +44,12 @@ public enum OverviewBuilder {
                         accountEmail: multi.accounts.count > 1 ? account.email : nil,
                         snapshot: snapshot,
                         isSyncing: refreshState == .refreshing,
-                        errorMessage: accountError ?? refreshState.errorMessage,
-                        errorClass: errorClass,
-                        authState: authState,
-                        resource: resource
+                        errorMessage: refreshState.errorMessage,
+                        authState: authState
                     )
                 }
             }
-            // Single-account provider: one row per quota group (aggregating
-            // providers like llm-router get one row per upstream LLM),
+            // Single-account provider: one row per quota group ,
             // falling back to a single row when no groups are set.
             guard let snapshot = provider.snapshot else {
                 if provider.isSyncing {
@@ -76,8 +60,7 @@ public enum OverviewBuilder {
                         accountLabel: nil,
                         windows: [],
                         isSyncing: true,
-                        errorMessage: provider.lastError?.localizedDescription,
-                        resource: resource
+                        errorMessage: provider.lastError?.localizedDescription
                     )]
                 }
                 return [ProviderSnapshot(
@@ -87,35 +70,14 @@ public enum OverviewBuilder {
                     accountLabel: nil,
                     windows: [],
                     isSyncing: false,
-                    errorMessage: provider.lastError?.localizedDescription,
-                    resource: resource
+                    errorMessage: provider.lastError?.localizedDescription
                 )]
             }
-            var rows = groupedRows(
+            return groupedRows(
                 providerId: provider.id,
                 providerName: provider.name,
-                snapshot: snapshot,
-                resource: resource
+                snapshot: snapshot
             )
-            // Errored upstream groups (no windows, e.g. Kimi creds expired)
-            // become badge rows — visible, never faked.
-            if let reporting = provider as? any GroupErrorReporting {
-                let withWindows = Set(rows.compactMap(\.accountLabel))
-                for (group, message) in reporting.lastGroupErrors.sorted(by: { $0.key < $1.key })
-                where !withWindows.contains(group) {
-                    rows.append(ProviderSnapshot(
-                        id: "\(provider.id)|\(group)",
-                        providerId: provider.id,
-                        providerName: group,
-                        accountLabel: nil,
-                        windows: [],
-                        isSyncing: false,
-                        errorMessage: message,
-                        resource: resource
-                    ))
-                }
-            }
-            return rows
         }
     }
 
@@ -127,8 +89,7 @@ public enum OverviewBuilder {
     private static func groupedRows(
         providerId: String,
         providerName: String,
-        snapshot: UsageSnapshot,
-        resource: RouterProviderQuota? = nil
+        snapshot: UsageSnapshot
     ) -> [ProviderSnapshot] {
         let grouped = Dictionary(grouping: snapshot.quotas) { $0.group ?? "" }
         guard !grouped.isEmpty else {
@@ -137,15 +98,14 @@ public enum OverviewBuilder {
                 providerId: providerId,
                 providerName: providerName,
                 accountLabel: nil,
-                windows: [],
-                resource: resource
+                windows: []
             )]
         }
         // A single ""-group bucket keeps the provider's own name; named
         // groups each get their identity as the row title.
         if grouped.count == 1, grouped.keys.first?.isEmpty == true {
             let quotas = grouped[""] ?? []
-            return [rowFromQuotas(providerId: providerId, providerName: providerName, rowId: providerId, accountLabel: nil, quotas: quotas, resource: resource)]
+            return [rowFromQuotas(providerId: providerId, providerName: providerName, rowId: providerId, accountLabel: nil, quotas: quotas)]
         }
         return grouped.keys
             .filter { !$0.isEmpty }
@@ -157,8 +117,7 @@ public enum OverviewBuilder {
                     providerId: providerId,
                     providerName: key,
                     accountLabel: nil,
-                    windows: quotas.map(windowSnapshot(rowId: "\(providerId)|\(key)")),
-                    resource: resource
+                    windows: quotas.map(windowSnapshot(rowId: "\(providerId)|\(key)"))
                 )
             }
     }
@@ -174,7 +133,8 @@ public enum OverviewBuilder {
                 scope: WindowScope(quotaType: quota.quotaType),
                 isDollarBased: quota.isDollarBased,
                 formattedDollarRemaining: quota.formattedDollarRemaining,
-                isStale: quota.isStale
+                isStale: quota.isStale,
+                isAccountWeekly: quota.quotaType == .weekly
             )
         }
     }
@@ -185,8 +145,7 @@ public enum OverviewBuilder {
         rowId: String,
         accountLabel: String?,
         accountEmail: String? = nil,
-        quotas: [UsageQuota],
-        resource: RouterProviderQuota? = nil
+        quotas: [UsageQuota]
     ) -> ProviderSnapshot {
         ProviderSnapshot(
             id: rowId,
@@ -194,8 +153,7 @@ public enum OverviewBuilder {
             providerName: providerName,
             accountLabel: accountLabel,
             accountEmail: accountEmail,
-            windows: quotas.map(windowSnapshot(rowId: rowId)),
-            resource: resource
+            windows: quotas.map(windowSnapshot(rowId: rowId))
         )
     }
 
@@ -210,9 +168,7 @@ public enum OverviewBuilder {
         snapshot: UsageSnapshot,
         isSyncing: Bool = false,
         errorMessage: String? = nil,
-        errorClass: String? = nil,
-        authState: AccountAuthState = .unknown,
-        resource: RouterProviderQuota? = nil
+        authState: AccountAuthState = .unknown
     ) -> ProviderSnapshot {
         ProviderSnapshot(
             id: rowId,
@@ -223,10 +179,8 @@ public enum OverviewBuilder {
             windows: snapshot.quotas.map(windowSnapshot(rowId: rowId)),
             isSyncing: isSyncing,
             errorMessage: errorMessage,
-            errorClass: errorClass,
             authState: authState,
-            capturedAt: snapshot.capturedAt,
-            resource: resource
+            capturedAt: snapshot.capturedAt
         )
     }
 
@@ -295,19 +249,17 @@ public enum OverviewBuilder {
 
     // MARK: - Sort
 
-    /// Sorts rows by the selected mode, using each row's worst window that
-    /// matches the filter. Rows without matching windows sink to the bottom
-    /// (they are still listed — never hidden).
+    /// Sorts rows by the selected mode, using each row's worst window that matches
+    /// the filter. Rows without matching windows sink to the bottom (they are still
+    /// listed, never hidden).
     ///
-    /// Accounts of the same provider travel as ONE group (Ben 2026-09-22:
-    /// "il faut qu'ils soient l'un à côté de l'autre") — the group sorts by its
-    /// most critical member, so a provider still floats up by severity while
-    /// its accounts stay adjacent in account order.
+    /// Accounts of the same provider travel as ONE group: the group sorts by its most
+    /// critical member, so a provider still floats up by severity while its accounts
+    /// stay adjacent in account order.
     public static func sort(
         _ snapshots: [ProviderSnapshot],
         by mode: OverviewSort,
-        filter: OverviewWindowFilter,
-        priority: PriorityRanking? = nil
+        filter: OverviewWindowFilter
     ) -> [ProviderSnapshot] {
         var groupOrder: [String] = []
         var groups: [String: [(offset: Int, snapshot: ProviderSnapshot)]] = [:]
@@ -318,8 +270,8 @@ public enum OverviewBuilder {
         let sortedGroups = groupOrder
             .map { ($0, groups[$0] ?? []) }
             .sorted { lhs, rhs in
-                let lhsKey = groupKey(lhs.1, mode: mode, filter: filter, priority: priority)
-                let rhsKey = groupKey(rhs.1, mode: mode, filter: filter, priority: priority)
+                let lhsKey = groupKey(lhs.1, mode: mode, filter: filter)
+                let rhsKey = groupKey(rhs.1, mode: mode, filter: filter)
                 if lhsKey != rhsKey { return lhsKey < rhsKey }
                 return (lhs.1.first?.offset ?? 0) < (rhs.1.first?.offset ?? 0)
             }
@@ -330,12 +282,11 @@ public enum OverviewBuilder {
     private static func groupKey(
         _ members: [(offset: Int, snapshot: ProviderSnapshot)],
         mode: OverviewSort,
-        filter: OverviewWindowFilter,
-        priority: PriorityRanking?
+        filter: OverviewWindowFilter
     ) -> (rank: Int, value: Double) {
         var best: (rank: Int, value: Double)?
         for member in members {
-            let key = sortKey(member.snapshot, mode: mode, filter: filter, priority: priority)
+            let key = sortKey(member.snapshot, mode: mode, filter: filter)
             if best == nil || key < best! { best = key }
         }
         return best ?? (1, 0)
@@ -345,21 +296,13 @@ public enum OverviewBuilder {
     private static func sortKey(
         _ snapshot: ProviderSnapshot,
         mode: OverviewSort,
-        filter: OverviewWindowFilter,
-        priority: PriorityRanking?
+        filter: OverviewWindowFilter
     ) -> (rank: Int, value: Double) {
-        // Priority is the router's ordering and applies BEFORE the window
-        // filter: Session/Week/All change what is measured, never who comes
-        // first (Ben 2026-10-03). A measured rank beats a missing window.
-        if mode == .priority, let priority, priority.isAvailable {
-            return (0, Double(priority.rank(forProvider: snapshot.providerId)))
-        }
         guard let worst = worstLiveWindow(snapshot, filter: filter) else {
             return (1, 0) // no matching LIVE windows → bottom, stable-ish by id upstream
         }
         switch mode {
-        case .priority, .percentRemaining:
-            // No router decision → honest fallback to worst percentage.
+        case .percentRemaining:
             let value = worst.isDollarBased ? 101 : worst.percentRemaining
             return (0, value)
         case .timeToReset:

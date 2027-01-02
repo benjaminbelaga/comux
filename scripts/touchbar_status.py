@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Cortex Touch Bar Status Helper
-Reads ~/.claudebar/status.json and formats output for BetterTouchTool (BTT), MTMR, and CLI,
+Comux Touch Bar Status Helper
+Reads ~/Library/Application Support/app.comux.Comux/status.json and formats output for BetterTouchTool (BTT), MTMR, and CLI,
 with full support for real provider icons.
 
 Usage:
@@ -9,9 +9,9 @@ Usage:
     python3 scripts/touchbar_status.py --mtmr      # MTMR plain text with status emoji
     python3 scripts/touchbar_status.py --text      # Plain menu bar text
     python3 scripts/touchbar_status.py --json      # Raw status JSON
-    python3 scripts/touchbar_status.py --refresh   # Trigger Cortex refresh
-    python3 scripts/touchbar_status.py --open      # Open Cortex dropdown
-    python3 scripts/touchbar_status.py --settings  # Open Cortex Settings
+    python3 scripts/touchbar_status.py --refresh   # Trigger Comux refresh
+    python3 scripts/touchbar_status.py --open      # Open Comux dropdown
+    python3 scripts/touchbar_status.py --settings  # Open Comux Settings
 """
 
 import sys
@@ -20,8 +20,8 @@ import json
 import subprocess
 import urllib.request
 
-STATUS_FILE = os.path.expanduser("~/.claudebar/status.json")
-ICONS_USER_DIR = os.path.expanduser("~/.claudebar/icons")
+STATUS_FILE = os.path.expanduser("~/Library/Application Support/app.comux.Comux/status.json")
+ICONS_USER_DIR = os.path.expanduser("~/Library/Application Support/app.comux.Comux/icons")
 ICONS_SCRIPT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
 
 # Fallback emoji if real PNG icon is not found
@@ -79,7 +79,7 @@ def get_icon_path(provider_id):
     """Finds the real PNG icon path for the given provider."""
     pid = (provider_id or "").lower()
     
-    # 1. Check ~/.claudebar/icons/<pid>.png
+    # 1. Check ~/Library/Application Support/app.comux.Comux/icons/<pid>.png
     user_icon = os.path.join(ICONS_USER_DIR, f"{pid}.png")
     if os.path.isfile(user_icon):
         return user_icon
@@ -101,18 +101,18 @@ def format_btt(data):
     if not data:
         fallback_icon = os.path.join(ICONS_USER_DIR, "claude.png")
         payload = {
-            "text": "Cortex: Offline",
+            "text": "Comux: Offline",
             "font_color": "200,200,200,255",
             "background_color": "40,40,40,255"
         }
         if os.path.isfile(fallback_icon):
             payload["icon_path"] = fallback_icon
         else:
-            payload["text"] = "🤖 Cortex: Offline"
+            payload["text"] = "🤖 Comux: Offline"
         return json.dumps(payload, ensure_ascii=False)
 
     if not data.get("enabled", True):
-        # Disabled in Cortex Settings: hide the widget
+        # Disabled in Comux Settings: hide the widget
         return json.dumps({
             "text": "",
             "background_color": "0,0,0,0",
@@ -122,7 +122,7 @@ def format_btt(data):
     status = data.get("status", "unknown").lower()
     menu_text = data.get("menuBarText", "").strip()
     provider_id = data.get("selectedProviderId", "")
-    provider_name = data.get("selectedProviderName", "Cortex")
+    provider_name = data.get("selectedProviderName", "Comux")
     
     icon_path = get_icon_path(provider_id)
     
@@ -161,7 +161,7 @@ def format_btt(data):
 def format_mtmr(data):
     """Outputs plain text with emoji for MTMR (My TouchBar. My Rules.)."""
     if not data:
-        return "⚪ Cortex: Offline"
+        return "⚪ Comux: Offline"
 
     if not data.get("enabled", True):
         return ""
@@ -169,7 +169,7 @@ def format_mtmr(data):
     status = data.get("status", "unknown").lower()
     menu_text = data.get("menuBarText", "").strip()
     provider_id = data.get("selectedProviderId", "")
-    provider_name = data.get("selectedProviderName", "Cortex")
+    provider_name = data.get("selectedProviderName", "Comux")
     emoji = get_fallback_emoji(provider_id)
     status_emoji = STATUS_EMOJIS.get(status, "⚪")
 
@@ -184,8 +184,8 @@ def format_mtmr(data):
 def format_text(data):
     """Outputs plain text."""
     if not data:
-        return "Cortex: Offline"
-    return data.get("menuBarText", "Cortex")
+        return "Comux: Offline"
+    return data.get("menuBarText", "Comux")
 
 
 def trigger_url(scheme_url):
@@ -202,13 +202,13 @@ def main():
         print(__doc__.strip())
         return
     elif arg == "--refresh":
-        trigger_url("claudebar://refresh")
+        trigger_url("comux://refresh")
         return
     elif arg == "--open":
-        trigger_url("claudebar://open")
+        trigger_url("comux://open")
         return
     elif arg == "--settings":
-        trigger_url("claudebar://settings")
+        trigger_url("comux://settings")
         return
 
     data = load_status()

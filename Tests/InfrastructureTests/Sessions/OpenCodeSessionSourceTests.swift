@@ -2,15 +2,15 @@ import Testing
 import Foundation
 import SQLite3
 
-/// Copie obligatoire côté SQLite : le pont String→CString de Swift est
-/// temporaire, un destructeur nil laisserait un pointeur libéré.
+/// SQLite needs a copy here: Swift's String to CString bridge is temporary, and a
+/// nil destructor would leave a freed pointer.
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 @testable import Infrastructure
 @testable import Domain
 
-/// Pins `OpenCodeSessionSource` : liveness (fichier + PID vérifié) ≠ historique
-/// (base locale), dédup par session, et une base illisible ne produit jamais un
-/// faux zéro.
+/// Pins `OpenCodeSessionSource`: liveness (file and verified PID) differs from
+/// history (local database), dedup per session, and an unreadable database never
+/// produces a false zero.
 @Suite("OpenCode session source")
 struct OpenCodeSessionSourceTests {
 
@@ -127,7 +127,7 @@ struct OpenCodeSessionSourceTests {
         #expect(observation.id == "ses_live")
         #expect(observation.title == "Correction POS")
         #expect(observation.model == "ollama-cloud/deepseek-v4.1-flash")
-        // Une base absente est rapportée, sans effacer la session vivante.
+        // A missing database is reported without erasing the live session.
         #expect(report.failure != nil)
     }
 
@@ -159,7 +159,7 @@ struct OpenCodeSessionSourceTests {
     func deadPidIsIgnored() async throws {
         let dir = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        try writeTracker(in: dir, pid: 43, sessionId: "ses_dead", title: "Terminée")
+        try writeTracker(in: dir, pid: 43, sessionId: "ses_dead", title: "Finished")
 
         let source = OpenCodeSessionSource(
             databasePath: dir.appendingPathComponent("absent.db").path,
@@ -182,7 +182,7 @@ struct OpenCodeSessionSourceTests {
         let empty = Int64(now.timeIntervalSince1970 * 1000) - 7_200_000   // 2 h, aucun jeton
         try makeDatabase(at: database, rows: [
             Row(id: "ses_fresh", title: "En cours", updatedMs: fresh, tokensIn: 0, tokensOut: 0),
-            Row(id: "ses_old", title: "Plus tôt", updatedMs: older),
+            Row(id: "ses_old", title: "Earlier", updatedMs: older),
             Row(id: "ses_empty", title: "New session", updatedMs: empty, tokensIn: 0, tokensOut: 0),
         ])
 
@@ -227,7 +227,7 @@ struct OpenCodeSessionSourceTests {
         #expect(both.isSubagent == false)
 
         let counts = SessionCounts.from(report.observations)
-        #expect(counts.working == 1)          // session fraîche, le sous-agent est compté à part
+        #expect(counts.working == 1)          // fresh session, the subagent is counted apart
         #expect(counts.open == 0)
         #expect(counts.subagents == 1)
     }

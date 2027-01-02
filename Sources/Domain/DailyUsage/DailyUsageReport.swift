@@ -55,19 +55,12 @@ public struct DailyUsageReport: Sendable, Equatable {
         return Double(tokenDelta) / Double(previous.totalTokens) * 100
     }
 
-    /// Formatted token delta (e.g., "-40.2M", "+1.5K")
+    /// Formatted token delta (e.g., "-40.20M", "+1.5k")
     public var formattedTokenDelta: String {
         let absDelta = abs(tokenDelta)
         let sign = tokenDelta >= 0 ? "+" : "-"
 
-        let formatted: String
-        if absDelta >= 1_000_000 {
-            formatted = String(format: "%.1fM", Double(absDelta) / 1_000_000.0)
-        } else if absDelta >= 1_000 {
-            formatted = String(format: "%.1fK", Double(absDelta) / 1_000.0)
-        } else {
-            formatted = "\(absDelta)"
-        }
+        let formatted = CompactNumber.format(absDelta)
         return "\(sign)\(formatted)"
     }
 
@@ -159,18 +152,11 @@ public struct DailyUsageReport: Sendable, Equatable {
         today.totalCacheTokens - previous.totalCacheTokens
     }
 
-    /// Formatted cache token delta (e.g., "+17.0M")
+    /// Formatted cache token delta (e.g., "+17.00M")
     public var formattedCacheTokenDelta: String {
         let absDelta = abs(cacheTokenDelta)
         let sign = cacheTokenDelta >= 0 ? "+" : "-"
-        let formatted: String
-        if absDelta >= 1_000_000 {
-            formatted = String(format: "%.1fM", Double(absDelta) / 1_000_000.0)
-        } else if absDelta >= 1_000 {
-            formatted = String(format: "%.1fK", Double(absDelta) / 1_000.0)
-        } else {
-            formatted = "\(absDelta)"
-        }
+        let formatted = CompactNumber.format(absDelta)
         return "\(sign)\(formatted)"
     }
 }

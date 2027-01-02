@@ -27,6 +27,13 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         "The Claude CLI did not see this account's subscription — its usage screen showed API billing only. "
         + "Run `claude login` again, or switch Claude to API mode in Settings."
 
+    /// Reported when the capture ended while the echoed `/usage` command was
+    /// still showing an active spinner and no usage panel had arrived yet.
+    /// Neutral and transient: neither a parse failure, a throttle, nor a login
+    /// verdict.
+    public static let noResponseBeforePanel =
+        "Claude /usage was still waiting for a response — no usage panel arrived. Try again in a moment."
+
     /// Resolves account info from `~/.claude.json`
     private let accountInfoResolver: any AccountInfoResolving
 
@@ -35,11 +42,28 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
     /// `.claude.json` instead of the default `~/.claude.json`.
     private let configDirectory: String?
 
+    /// Immutable per-call capture policy: runtime captures write diagnostics
+    /// outside test hosts; fixture parses never do.
+    internal enum RawCapturePolicy {
+        case runtime
+        case fixture
+
+        func recordsCapture(isTesting: Bool) -> Bool {
+            switch self {
+            case .runtime: return !isTesting
+            case .fixture: return false
+            }
+        }
+    }
+
+    /// - Parameter configDirectory: an isolated Claude profile. It sets
+    ///   `CLAUDE_CONFIG_DIR` for the CLI and names the account from that profile.
+    ///   Nil reads the default login.
     public init(
         claudeBinary: String = "claude",
         timeout: TimeInterval = 20.0,
         cliExecutor: CLIExecutor? = nil,
-        accountInfoResolver: any AccountInfoResolving = ClaudeAccountInfoResolver(),
+        accountInfoResolver: (any AccountInfoResolving)? = nil,
         configDirectory: String? = nil
     ) {
         self.claudeBinary = claudeBinary
@@ -55,29 +79,29 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
             completionRule: .claudeUsage
         )
         self.terminalRenderer = TerminalRenderer(cols: 160, rows: 50)
-        self.accountInfoResolver = accountInfoResolver
+        self.accountInfoResolver = accountInfoResolver ?? Self.accountInfoResolver(for: configDirectory)
     }
 
-    /// Convenience initializer that binds the probe to an isolated Claude config
-    /// directory. It automatically sets `CLAUDE_CONFIG_DIR` for the subprocess and
-    /// resolves account info from that directory's `.claude.json`.
-    public convenience init(
-        claudeBinary: String = "claude",
-        timeout: TimeInterval = 20.0,
-        cliExecutor: CLIExecutor? = nil,
-        configDirectory: String
-    ) {
+    /// The identity comes from the profile being read. Taken from `~/.claude.json`,
+    /// the reading of a second account would carry the name of the first one and
+    /// be refused as belonging to somebody else.
+    private static func accountInfoResolver(for configDirectory: String?) -> ClaudeAccountInfoResolver {
+        guard let configDirectory else { return ClaudeAccountInfoResolver() }
         let expanded = (configDirectory as NSString).expandingTildeInPath
-        let configURL = URL(fileURLWithPath: expanded, isDirectory: true)
-            .appendingPathComponent(".claude.json")
-        self.init(
-            claudeBinary: claudeBinary,
-            timeout: timeout,
-            cliExecutor: cliExecutor,
-            accountInfoResolver: ClaudeAccountInfoResolver(configURL: configURL),
-            configDirectory: configDirectory
+        return ClaudeAccountInfoResolver(
+            configURL: URL(fileURLWithPath: expanded, isDirectory: true).appendingPathComponent(".claude.json")
         )
     }
+
+    /// Arguments of every probe session: no tools, and none of the user's
+    /// hooks. A quota probe must not run the SessionStart hooks of a real
+    /// session on every refresh (session locks, drift checks… for a phantom
+    /// session), and waiting for them made captures stop before /usage ran.
+    /// No MCP server either: without `--strict-mcp-config` every probe started
+    /// the user's whole MCP set
+    /// for a session that is allowed no tool at all.
+    public static let probeSessionArgs = ["--allowed-tools", "", "--strict-mcp-config",
+                                          "--settings", #"{"disableAllHooks":true}"#]
 
     public func isAvailable() async -> Bool {
         if cliExecutor.locate(claudeBinary) != nil {
@@ -105,7 +129,7 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         do {
             usageResult = try await cliExecutor.execute(
                 binary: claudeBinary,
-                args: ["/usage", "--allowed-tools", ""],
+                args: ["/usage"] + Self.probeSessionArgs,
                 input: "",
                 timeout: timeout,
                 workingDirectory: workingDir,
@@ -180,7 +204,7 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         do {
             costResult = try await cliExecutor.execute(
                 binary: claudeBinary,
-                args: ["/cost", "--allowed-tools", ""],
+                args: ["/cost"] + Self.probeSessionArgs,
                 input: "",
                 timeout: timeout,
                 workingDirectory: workingDir,
@@ -210,17 +234,40 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
 
     // MARK: - Parsing
 
+    /// Case-insensitive « any of these labels is present ».
+    private static func containsAny(_ labels: [String], in text: String) -> Bool {
+        labels.contains { contains($0, in: text) }
+    }
+
+    private static func contains(_ label: String, in text: String) -> Bool {
+        text.range(of: label, options: .caseInsensitive) != nil
+    }
+
     /// Parses Claude CLI /usage output into a UsageSnapshot (for testing).
     /// Uses a no-op resolver by default so tests don't read real `~/.claude.json`.
-    public static func parse(_ text: String, accountInfoResolver: any AccountInfoResolving = NoOpAccountInfoResolver()) throws -> UsageSnapshot {
+    public static func parse(
+        _ text: String,
+        accountInfoResolver: any AccountInfoResolving = NoOpAccountInfoResolver()
+    ) throws -> UsageSnapshot {
         let probe = ClaudeUsageProbe(accountInfoResolver: accountInfoResolver)
-        return try probe.parseClaudeOutput(text)
+        return try probe.parseClaudeOutput(text, capturePolicy: .fixture)
+    }
+
+    /// The FINAL composed screen the SwiftTerm replay would return (for tests).
+    public static func renderForTesting(_ text: String) -> String {
+        ClaudeUsageProbe(accountInfoResolver: NoOpAccountInfoResolver()).renderTerminalOutput(text)
+    }
+
+    /// The typed error a capture resolves to, without parsing a snapshot (for
+    /// tests of the error branches alone).
+    public static func usageErrorForTesting(_ text: String) -> ProbeError? {
+        ClaudeUsageProbe(accountInfoResolver: NoOpAccountInfoResolver()).extractUsageError(text)
     }
 
     /// Parses Claude CLI /cost output into a UsageSnapshot (for testing)
     public static func parseCost(_ text: String) throws -> UsageSnapshot {
         let probe = ClaudeUsageProbe(accountInfoResolver: NoOpAccountInfoResolver())
-        return try probe.parseCostOutput(text)
+        return try probe.parseCostOutput(text, capturePolicy: .fixture)
     }
 
     /// Parses /cost command output for API Usage Billing accounts.
@@ -231,14 +278,19 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
     /// Total duration (wall): 6h 33m 10.2s
     /// Total code changes:    0 lines added, 0 lines removed
     /// ```
-    internal func parseCostOutput(_ text: String) throws -> UsageSnapshot {
+    internal func parseCostOutput(
+        _ text: String,
+        capturePolicy: RawCapturePolicy = .runtime
+    ) throws -> UsageSnapshot {
         let clean = renderTerminalOutput(text)
 
         // Extract total cost: "$0.55" or "0.55"
         guard let cost = extractCostValue(clean) else {
             AppLog.probes.error("Claude /cost parse failed: could not find 'Total cost' in output")
             AppLog.probes.debug("Raw output: \(clean)")
-            RawCaptureWriter.capture(kind: "failed-parse-cost", payload: clean)
+            if capturePolicy.recordsCapture(isTesting: ComuxRuntime.isTesting) {
+                RawCaptureWriter.capture(kind: "failed-parse-cost", payload: clean)
+            }
             throw ProbeError.parseFailed("Could not find total cost")
         }
 
@@ -322,7 +374,7 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         return totalSeconds
     }
 
-    private func parseClaudeOutput(_ text: String) throws -> UsageSnapshot {
+    private func parseClaudeOutput(_ text: String, capturePolicy: RawCapturePolicy = .runtime) throws -> UsageSnapshot {
         var clean = renderTerminalOutput(text)
 
         // The SwiftTerm replay returns only the terminal's FINAL composed
@@ -334,12 +386,27 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         // which still carries them, before declaring the capture unparseable.
         // (Captured 2026-10-03: the rendered screen was the plugin panel and the
         //  quotas survived only in the raw stream.)
-        if clean.range(of: "Current session", options: .caseInsensitive) == nil {
-            let stripped = ANSIStripper.strip(text)
-            if stripped.range(of: "Current session", options: .caseInsensitive) != nil {
-                AppLog.probes.info("Claude /usage: rendered screen lost the quota panel; parsing the ANSI-stripped stream")
-                clean = stripped
-            }
+        //
+        // Both quota SECTION labels count as a panel marker, not just the
+        // session one: an account with no 5-hour meter never prints
+        // « Current session » at all, so anchoring on that alone left such a
+        // repainted capture unparseable (2026-11-04).
+        //
+        // The test is PER MARKER, not « did the screen lose them all ». A
+        // 5-hour account whose repaint erased only the session section still
+        // shows « Current week » on the final screen: requiring every marker to
+        // be missing kept the truncated screen, so the session quota silently
+        // vanished and the row could read as usable. Whenever the stripped
+        // stream carries a section the rendered screen lost, the stream is the
+        // more complete capture and wins.
+        let panelMarkers = ["Current session", "Current week"]
+        let stripped = ANSIStripper.strip(text)
+        let lostASection = panelMarkers.contains { marker in
+            !Self.contains(marker, in: clean) && Self.contains(marker, in: stripped)
+        }
+        if lostASection {
+            AppLog.probes.info("Claude /usage: rendered screen lost a quota section; parsing the ANSI-stripped stream")
+            clean = stripped
         }
 
         // Log both original and normalized output for debugging
@@ -373,11 +440,25 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         // Paren-open anchor also matches a future "Current week (Fable 5)" label
         let fablePct = extractPercent(labelSubstring: "Current week (Fable", text: clean)
 
-        guard let sessionPct else {
+        // The gate below is « did the panel publish ANY quota bar », not « did it
+        // publish a 5-hour bar ». CLI v2.1.318 draws a `Current session` row only
+        // for accounts that have a 5-hour meter; on an account without one the
+        // settled panel carries `Current week (all models)` + `Current week
+        // (Fable)` and the words « Current session » never appear (verified on
+        // live captures 2026-11-04 — 490 captures, 0 occurrences). Requiring the
+        // session row rejected a perfectly parseable panel several times an hour.
+        let hasAnyQuotaBar = sessionPct != nil || weeklyPct != nil || opusPct != nil
+            || sonnetPct != nil || fablePct != nil
+
+        guard hasAnyQuotaBar else {
             // The Usage tab paints its cost panel first and fills the quota bars
-            // in from a separate request. A capture that stopped at the
-            // placeholder has nothing to parse — that is a stalled or
-            // rate-limited endpoint, not a changed output format (#271).
+            // in from a separate request. No branch below says the credential is
+            // broken, so none may reach the row as an auth verdict (a reconnect
+            // button on a signed-in account is a lie the user cannot act on).
+            // The placeholder is read straight from the TEXT, so a slow panel
+            // that runs to the probe timeout still reports « still loading »
+            // rather than a format failure; anything else settled with no bar is
+            // a real `parseFailed`, so a format change stays visible.
             if clean.range(of: "Loading usage data", options: .caseInsensitive) != nil {
                 AppLog.probes.error("Claude parse failed: /usage was captured while usage data was still loading")
                 throw ProbeError.executionFailed(
@@ -408,22 +489,50 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
                 throw ProbeError.subscriptionRequired
             }
 
-            AppLog.probes.error("Claude parse failed: could not find 'Current session' percentage in output")
+            if isSpinningBeforeAnyPanel(clean) {
+                AppLog.probes.info(
+                    "Claude /usage: command echoed with an active spinner and no panel yet — reporting a transient no-response"
+                )
+                throw ProbeError.executionFailed(Self.noResponseBeforePanel)
+            }
+
+            // A full-width repaint (a horizontal rule, a redrawn prompt) can
+            // overwrite the echoed `/usage` command on the FINAL composed
+            // screen while the CLI is still working, so `clean` shows an
+            // active spinner with no command at all. The echo survives in the
+            // ANSI-stripped stream; accept the same transient no-response ONLY
+            // when that stream independently shows the strict echo, active
+            // progress after it and no settled panel. A spinner alone — even
+            // one still present in the stripped stream — is never proof.
+            if isSpinningAfterLostEcho(clean: clean, stripped: stripped) {
+                AppLog.probes.info(
+                    "Claude /usage: the composed screen lost the echoed command while active progress continued — reporting a transient no-response"
+                )
+                throw ProbeError.executionFailed(Self.noResponseBeforePanel)
+            }
+
+            AppLog.probes.error("Claude parse failed: no quota bar in the captured /usage panel")
             AppLog.probes.debug("Raw output (original, \(text.count) chars): \(text.debugDescription)")
             AppLog.probes.debug("Raw output (cleaned, \(clean.count) chars): \(clean)")
             // Keep the exact failing payload on disk so the next CLI output-shape
             // change can be diagnosed from the Diagnostics folder, not from memory.
-            RawCaptureWriter.capture(kind: "failed-parse", payload: """
-            # Claude /usage parse failure
-            # captured: \(ISO8601DateFormatter().string(from: Date()))
-            # label sought: 'Current session' percentage
+            if capturePolicy.recordsCapture(isTesting: ComuxRuntime.isTesting) {
+                RawCaptureWriter.capture(kind: "failed-parse", payload: """
+                # Claude /usage parse failure
+                # captured: \(ISO8601DateFormatter().string(from: Date()))
+                # label sought: any '<n>% used' / '<n>% left' quota bar
 
-            ----- normalized (\(clean.count) chars) -----
-            \(clean)
+                ----- normalized (\(clean.count) chars) -----
+                \(clean)
 
-            ----- original (\(text.count) chars) -----
-            \(text)
-            """)
+                ----- original (\(text.count) chars) -----
+                \(text)
+                """)
+            }
+            // A settled panel with no parseable bar. Retrying reproduces it, so
+            // this is a real parse failure — a permanent format change must
+            // never be dressed as a transient one. The ONLY temporary case is
+            // the placeholder below, read straight from the text.
             throw ProbeError.parseFailed("Could not find session usage")
         }
 
@@ -434,13 +543,18 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         // Build quotas
         var quotas: [UsageQuota] = []
 
-        quotas.append(UsageQuota(
-            percentRemaining: Double(sessionPct),
-            quotaType: .session,
-            providerId: "claude",
-            resetsAt: parseResetDate(sessionReset),
-            resetText: cleanResetText(sessionReset)
-        ))
+        // An account with no 5-hour meter publishes no session row; it gets no
+        // session quota rather than an invented one (a missing window is not a
+        // 0 % and not a 100 %).
+        if let sessionPct {
+            quotas.append(UsageQuota(
+                percentRemaining: Double(sessionPct),
+                quotaType: .session,
+                providerId: "claude",
+                resetsAt: parseResetDate(sessionReset),
+                resetText: cleanResetText(sessionReset)
+            ))
+        }
 
         if let weeklyPct {
             quotas.append(UsageQuota(
@@ -530,9 +644,12 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         // alongside valid quota bars. We classify only by Pro/Max header and quota
         // presence, defaulting to .claudeMax for any subscription-like output.
 
-        // Fallback: Check for presence of quota data (subscription accounts have quotas)
-        let hasSessionQuota = lower.contains("current session") && (lower.contains("% left") || lower.contains("% used"))
-        if hasSessionQuota {
+        // Fallback: the Usage tab published at least one quota bar. Anchoring on
+        // « current session » alone misses the accounts that have no 5-hour
+        // meter — they still publish their weekly bars (see parseClaudeOutput).
+        let hasQuotaBar = (lower.contains("% left") || lower.contains("% used"))
+            && (lower.contains("current session") || lower.contains("current week"))
+        if hasQuotaBar {
             AppLog.probes.info("Detected subscription account from quota data, defaulting to Max")
             return .claudeMax
         }
@@ -996,12 +1113,167 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
         return lower.contains("api usage billing") && lower.contains("total cost:")
     }
 
+    /// True when the capture stopped at the last echoed `/usage` command while
+    /// clear active-spinner or in-progress evidence was painted AFTER that
+    /// echo, before any settled panel arrived. A spinner above a later echo,
+    /// or a boxed/arrowed/bare « Esc to cancel » footer, is not evidence the
+    /// current command is pending. Panel chrome (quota titles, cost panel,
+    /// tab header, bare tab labels) keeps the capture a settled format failure.
+    internal func isSpinningBeforeAnyPanel(_ text: String) -> Bool {
+        let lines = Self.trimmedLines(text)
+        guard let echoIndex = lines.lastIndex(where: Self.isUsageCommandEcho) else { return false }
+        guard lines[(echoIndex + 1)...].contains(where: Self.isActiveProgressLine) else { return false }
+        return !Self.hasSettledPanelMarker(lines)
+    }
+
+    /// True when the FINAL composed screen lost the echoed `/usage` command —
+    /// a full-width repaint (horizontal rules, a redrawn prompt) overwrote it —
+    /// while the CLI is still working. Both captures must agree:
+    ///
+    /// - `clean` shows positive active progress, contains no exact echo and no
+    ///   settled panel;
+    /// - the ANSI-stripped stream still carries the strict echo followed by
+    ///   active progress and no settled panel — the whole existing
+    ///   `isSpinningBeforeAnyPanel` test — and no typed error, so an erased
+    ///   throttle or login verdict keeps its parse-failure path.
+    ///
+    /// A spinner with no echo on both sides, or an echo whose only spinner ran
+    /// BEFORE it, never qualifies: the stripped stream must show the pending
+    /// command itself, not merely a leftover spinner.
+    internal func isSpinningAfterLostEcho(clean: String, stripped: String) -> Bool {
+        let cleanLines = Self.trimmedLines(clean)
+        guard !cleanLines.contains(where: Self.isUsageCommandEcho) else { return false }
+        guard let lastProgressIndex = cleanLines.lastIndex(where: Self.isActiveProgressLine) else {
+            return false
+        }
+        // Progress followed by the prompt glyph alone means the CLI returned to
+        // an idle prompt (the command finished or was abandoned): an older
+        // spinner still visible above it is not proof the command is pending.
+        guard !cleanLines[(lastProgressIndex + 1)...].contains(where: Self.isIdlePromptLine) else {
+            return false
+        }
+        guard !Self.hasSettledPanelMarker(cleanLines) else { return false }
+        guard isSpinningBeforeAnyPanel(stripped) else { return false }
+        guard extractUsageError(stripped) == nil else { return false }
+        return true
+    }
+
+    /// A prompt line with an actual prompt glyph and no command on it — the
+    /// CLI waiting for input. A whitespace-only line is not a prompt.
+    private static func isIdlePromptLine(_ rawLine: String) -> Bool {
+        var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = line.first, first == "❯" || first == ">" || first == "›" else {
+            return false
+        }
+        line.removeFirst()
+        return line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private static func trimmedLines(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// True when the capture shows a settled panel: a quota section, cost
+    /// totals, the loading placeholder, an error or auth verdict, Extra usage
+    /// chrome, or a bare panel title / Usage tab header. Such a capture is
+    /// settled chrome, never proof that the CLI is still spinning.
+    private static func hasSettledPanelMarker(_ lines: [String]) -> Bool {
+        let normalizedLines = lines.map { line in
+            line.lowercased()
+                .components(separatedBy: .whitespaces)
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+
+        let settledMarkers = [
+            "current session",
+            "current week",
+            "total cost:",
+            "total duration",
+            "loading usage data",
+            "api usage billing",
+            "extra usage",
+            "what's contributing",
+            "status config usage",
+            "resets ",
+            "% used",
+            "% left",
+            "error:",
+            "api error",
+            "unable to connect",
+            "please run /login",
+            "not logged in",
+            "please log in",
+        ]
+        if normalizedLines.contains(where: { line in
+            settledMarkers.contains { line.contains($0) }
+        }) {
+            return true
+        }
+        // A bare panel title or Usage tab header with no bars is a settled
+        // unknown format, never proof that the CLI is still spinning.
+        let barePanelLines: Set<String> = ["session", "usage", "stats", "settings"]
+        if normalizedLines.contains(where: { barePanelLines.contains($0) }) {
+            return true
+        }
+        return normalizedLines.contains { line in
+            line.contains("usage")
+                && ["settings", "config", "status", "tab to cycle"].contains { line.contains($0) }
+        }
+    }
+
+    /// A prompt line whose command is exactly `/usage` (optionally prefixed by
+    /// the CLI's ❯/>/› prompt glyph). A sentence mentioning `/usage` is not an
+    /// echo.
+    private static func isUsageCommandEcho(_ rawLine: String) -> Bool {
+        var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let first = line.first, first == "❯" || first == ">" || first == "›" {
+            line.removeFirst()
+        }
+        return line.trimmingCharacters(in: .whitespacesAndNewlines) == "/usage"
+    }
+
+    /// Positive in-progress evidence: a real Claude spinner status line — a
+    /// parenthesised hint (« ✽ Pondering… (esc to cancel · 2s) »,
+    /// « ✳ Working (Esc to interrupt) ») with a visible status phrase before
+    /// the opening parenthesis. A bare, boxed or arrowed footer has no such
+    /// phrase and is settled chrome, never an active spinner.
+    private static func isActiveProgressLine(_ rawLine: String) -> Bool {
+        let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return false }
+        let lower = line.lowercased()
+        // Observed production shape on failed presentations: the compact
+        // standalone active hint between centered dots, after the echo.
+        // A terminal repaint may leave extra columns inside the hint.
+        // Match a single line and keep both separators mandatory.
+        if InteractiveRunner.collapsingSpaces(lower).contains("· esc to interrupt ·") { return true }
+        let hints = ["esc to interrupt", "esc to stop", "esc to cancel",
+                     "running sessionstart hooks"]
+        guard let hint = hints.compactMap({ lower.range(of: $0) }).min(by: {
+            $0.lowerBound < $1.lowerBound
+        }) else { return false }
+        guard let open = lower.range(of: "(", options: .backwards,
+                                     range: lower.startIndex..<hint.lowerBound),
+              lower.range(of: ")", range: hint.upperBound..<lower.endIndex) != nil else {
+            return false
+        }
+        let prefix = lower[lower.startIndex..<open.lowerBound]
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return prefix.contains(where: { $0.isLetter })
+    }
+
     internal func extractUsageError(_ text: String) -> ProbeError? {
         let lower = text.lowercased()
 
+        // A quota bar anywhere means the prompt was dismissed and /usage ran.
+        // Both section labels count: an account with no 5-hour meter never
+        // prints « current session », so anchoring on it alone reported the
+        // trust error over a capture that had valid « Current week » bars.
         if (lower.contains("do you trust the files in this folder?") ||
             lower.contains("is this a project you created or one you trust")),
-           !lower.contains("current session") {
+           !lower.contains("current session"),
+           !lower.contains("current week") {
             AppLog.probes.error("Claude probe blocked: folder trust required")
             return .folderTrustRequired
         }
@@ -1031,17 +1303,36 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
             return .subscriptionRequired
         }
 
-        // Check for rate limit errors, but exclude promotional messages like "rate limits are 2x higher"
-        let isRateLimitError = (lower.contains("rate limited") || 
-                                lower.contains("rate limit exceeded") ||
-                                lower.contains("too many requests")) &&
-                               !lower.contains("rate limits are")
-        if isRateLimitError {
-            AppLog.probes.warning("Claude probe hit rate limit")
-            return .executionFailed("Rate limited - too many requests")
+        // Match an actual refusal even if an unrelated promotional banner is
+        // also on screen. "Rate limits are higher" by itself is not a refusal.
+        if lower.contains("rate limited") || lower.contains("rate limit exceeded") ||
+            lower.contains("too many requests") {
+            let delay = Self.retryAfter(in: lower) ?? Self.defaultRateLimitRetry
+            AppLog.probes.warning("Claude probe hit rate limit, retrying after \(delay)s")
+            return .rateLimited(retryAt: Date().addingTimeInterval(delay))
         }
 
         return nil
+    }
+
+    /// The wait applied when a CLI throttle names no usable retry time. Five
+    /// minutes matches the API probe's fallback window: long enough to stop
+    /// hammering a throttled endpoint, short enough to recover the row.
+    static let defaultRateLimitRetry: TimeInterval = 5 * 60
+
+    /// Reads a retry hint out of a throttled CLI screen: « retry after 30s »,
+    /// « try again in 2 minutes », « retry in 1m ». Returns nil when the text
+    /// carries no explicit duration; the caller then uses the default.
+    static func retryAfter(in text: String) -> TimeInterval? {
+        let pattern = #"(?:retry|try again)\s+(?:after|in)\s+(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|[smh])\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)),
+              let numberRange = Range(match.range(at: 1), in: text),
+              let unitRange = Range(match.range(at: 2), in: text),
+              let number = Int(text[numberRange]), number > 0 else { return nil }
+        let unit = text[unitRange].lowercased()
+        let seconds = TimeInterval(number) * (unit.hasPrefix("h") ? 3600 : unit.hasPrefix("m") ? 60 : 1)
+        return seconds < Date.distantFuture.timeIntervalSinceNow ? seconds : nil
     }
 
     internal func extractFolderFromTrustPrompt(_ text: String) -> String? {
@@ -1110,9 +1401,7 @@ public final class ClaudeUsageProbe: UsageProbe, @unchecked Sendable {
 
     internal func probeWorkingDirectory() -> URL {
         let fm = FileManager.default
-        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
-        let dir = base
-            .appendingPathComponent("Cortex", isDirectory: true)
+        let dir = ComuxIdentity.dataDirectory()
             .appendingPathComponent("Probe", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir

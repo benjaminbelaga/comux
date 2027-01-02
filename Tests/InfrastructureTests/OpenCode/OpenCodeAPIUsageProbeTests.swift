@@ -154,7 +154,7 @@ struct OpenCodeAPIUsageProbeTests {
         }
     }
 
-    // MARK: - Pool (failover SSOT)
+    // MARK: - Several keys
 
     private func poolLoader() throws -> OpenCodeCredentialLoader {
         let home = FileManager.default.temporaryDirectory
@@ -178,7 +178,7 @@ struct OpenCodeAPIUsageProbeTests {
         let snapshot = try await probe.probe()
 
         #expect(snapshot.quotas.count == 6)
-        #expect(snapshot.quotaGroups.map(\.title) == ["OpenCode Go · compte 1", "OpenCode Go · compte 2"])
+        #expect(snapshot.quotaGroups.map(\.title) == ["OpenCode Go · Account 1", "OpenCode Go · Account 2"])
     }
 
     @Test
@@ -195,7 +195,7 @@ struct OpenCodeAPIUsageProbeTests {
         let snapshot = try await probe.probe()
 
         #expect(snapshot.quotas.count == 3)
-        #expect(snapshot.quotaGroups.map(\.title) == ["OpenCode Go · compte 2"])
+        #expect(snapshot.quotaGroups.map(\.title) == ["OpenCode Go · Account 2"])
     }
 
     @Test

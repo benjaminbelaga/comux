@@ -29,6 +29,39 @@ struct ClaudeUsageProbeTests {
         #expect(await probe.isAvailable() == false)
     }
 
+    // MARK: - Identity of the profile
+
+    /// The composition passes an optional folder: the reading of a second profile
+    /// must carry its own account, never the one of `~/.claude.json`.
+    @Test
+    func `a reading is named after the profile it was read from`() async throws {
+        let profile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        try Data(#"{"oauthAccount":{"emailAddress":"bob@example.com","displayName":"Bob"}}"#.utf8)
+            .write(to: profile.appendingPathComponent(".claude.json"))
+
+        let executor = MockCLIExecutor()
+        given(executor).locate(.any).willReturn("/usr/local/bin/claude")
+        given(executor)
+            .execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willReturn(CLIResult(output: """
+            Current session
+              91% used
+              Resets 11pm
+
+            Current week (all models)
+              77% used
+              Resets Jan 7 at 9am
+            """, exitCode: 0))
+
+        let folder: String? = profile.path
+        let snapshot = try await ClaudeUsageProbe(cliExecutor: executor, configDirectory: folder).probe()
+
+        #expect(snapshot.accountEmail == "bob@example.com")
+        #expect(snapshot.quotas.contains { $0.percentRemaining == 9 })
+    }
+
     // MARK: - Date Parsing Tests
 
     @Test
@@ -204,7 +237,7 @@ struct ClaudeUsageProbeTests {
     func `probeWorkingDirectory creates and returns URL`() {
         let probe = ClaudeUsageProbe()
         let url = probe.probeWorkingDirectory()
-        #expect(url.path.contains("Cortex/Probe"))
+        #expect(url.path.lowercased().contains("comux/probe"))
         #expect(FileManager.default.fileExists(atPath: url.path))
     }
 

@@ -1,18 +1,18 @@
-# Cortex Architecture
+# Comux Architecture
 
-This document is the **single source of truth** for Cortex's architecture. All other documentation should reference this file.
+This document is the **single source of truth** for Comux's architecture. All other documentation should reference this file.
 
 ## Overview
 
-Cortex follows a **layered architecture** with clear separation of concerns:
+Comux follows a **layered architecture** with clear separation of concerns:
 
 - **Domain Layer** - Pure business logic, no external dependencies
 - **Infrastructure Layer** - Technical implementations (CLI, network, storage)
 - **App Layer** - SwiftUI views that consume domain directly
 
-The key UI principle is **QuotaMonitor as the in-process state owner**. In
-router mode, `llm-router` is the upstream quota/catalog/routing SSOT for
-Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
+The key UI principle is **QuotaMonitor as the in-process state owner**. Each
+provider reads its own source: a command-line tool, a local file or a
+provider API.
 
 ## Architecture Diagram
 
@@ -20,7 +20,7 @@ Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
 ┌─────────────────────────────────────────────────────────────────────┐
 │                           APP LAYER                                  │
 │                                                                      │
-│  CortexApp                                                       │
+│  ComuxApp                                                       │
 │  └── @State var monitor: QuotaMonitor  (injected to views)          │
 │                                                                      │
 │  Views (consume domain directly - NO AppState/ViewModel)            │
@@ -51,11 +51,6 @@ Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
 │  ├── isSyncing: Bool                                                │
 │  └── refresh() async throws -> UsageSnapshot                        │
 │                                                                      │
-│  RouterBackedProvider - first-class router quota provider           │
-│  ├── one instance per stable Cortex provider ID                  │
-│  ├── MultiAccountProvider roster from llm-router aliases            │
-│  └── account warnings do not erase healthy account capacity         │
-│                                                                      │
 │  Repository Protocols (ISP - Interface Segregation Principle)        │
 │  ├── ProviderSettingsRepository - base: isEnabled state             │
 │  ├── ZaiSettingsRepository: ProviderSettingsRepository              │
@@ -75,18 +70,13 @@ Claude, Codex, Kimi, Qwen, GLM, MiniMax, Bedrock, and Local.
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     INFRASTRUCTURE LAYER                             │
 │                                                                      │
-│  Router quota snapshot adapter                                      │
-│  ├── LLMRouterSnapshotClient - `status --format json-v2`            │
-│  ├── validates schema version + normalized 0...1 fractions          │
-│  ├── coalesces concurrent consumers into one subprocess             │
-│  └── returns last-good data with explicit stale metadata            │
-│                                                                      │
-│  Native probes for providers outside the router catalog            │
+│  Native probes                                                      │
+│  ├── ClaudeUsageProbe, CodexUsageProbe - CLI or API                 │
 │  ├── GeminiUsageProbe - probes Gemini CLI + API                     │
 │  ├── CopilotUsageProbe - probes GitHub API with token               │
 │  ├── AntigravityUsageProbe - probes local Antigravity server        │
 │  ├── AmpCodeUsageProbe - probes Amp Code CLI                        │
-│  └── extension/native probes for non-routing providers              │
+│  └── other providers and user extensions                            │
 │                                                                      │
 │  Storage (Sources/Infrastructure/Storage/)                          │
 │  ├── AIProviders - implements AIProviderRepository                  │
@@ -144,7 +134,7 @@ public struct UsageQuota: Sendable, Equatable {
 ### 2. Single Source of Truth
 
 `QuotaMonitor` owns all live UI state. Views read from it, never modify state
-directly. It does not become a second quota authority.
+directly.
 
 ```swift
 // QuotaMonitor is the single source of truth
@@ -159,25 +149,6 @@ public final class QuotaMonitor {
     public func provider(for id: String) -> (any AIProvider)?
 }
 ```
-
-For the router catalog, the authority boundary is:
-
-```
-provider APIs / credential CLIs
-        │
-        ▼
-llm-router normalized snapshot v2 (remaining_pct = 0...1)
-        │ one shared, validated read
-        ▼
-RouterBackedProvider (converts once to UsageQuota = 0...100)
-        │
-        ▼
-QuotaMonitor → SwiftUI
-```
-
-Aliases are shared by `llm-router`; emails and local labels remain in
-`~/.claudebar/settings.json` and join only through explicit `routerAlias`
-metadata. Cortex never mutates the upstream credential roster.
 
 ### 3. Repository Pattern with ISP (Interface Segregation Principle)
 
@@ -218,8 +189,8 @@ public final class JSONSettingsRepository:
     CopilotSettingsRepository,
     // ... all other sub-protocols
 {
-    // Persists to ~/.claudebar/settings.json via JSONSettingsStore
-    // Credentials (tokens, API keys) use UserDefaults (Keychain migration planned)
+    // Persists to ~/Library/Application Support/app.comux.Comux/settings.json via JSONSettingsStore
+    // Credentials (tokens, API keys) go to the Keychain
 }
 ```
 
@@ -305,18 +276,10 @@ QuotaMonitor.refreshAll()
         ▼
 For each enabled provider
         │
-        ├─ RouterBackedProvider ─→ refreshAllAccounts(kind)
-        │                              │
-        │                              ▼
-        │                         shared snapshot client
-        │
-        └─ other provider ──────→ native provider.refresh(kind)
+        └─ provider.refresh(kind)
         │
         ▼
-Router path: one coalesced `llm-router status --format json-v2`
-        │
-        ▼
-    validate + map provider/accounts → UsageSnapshot(s)
+    UsageSnapshot(s)
         │
         ▼
 SwiftUI observes change → UI updates
@@ -351,7 +314,6 @@ Sources/
 │   ├── Provider/
 │   │   ├── AIProvider.swift         # Protocol
 │   │   ├── AIProviders.swift        # Repository protocol
-│   │   ├── LLMRouter/               # Snapshot contract + router providers
 │   │   ├── ClaudeProvider.swift     # Rich domain model
 │   │   ├── CopilotProvider.swift    # Uses CopilotSettingsRepository
 │   │   ├── ZaiProvider.swift        # Uses ZaiSettingsRepository
@@ -366,7 +328,6 @@ Sources/
 │
 ├── Infrastructure/                  # Technical implementations
 │   ├── CLI/                         # Probe implementations
-│   ├── LLMRouter/                   # Versioned snapshot client
 │   ├── Storage/                     # Repository implementations
 │   ├── Adapters/                    # 3rd-party wrappers (no coverage)
 │   ├── Network/                     # HTTP abstraction
@@ -374,7 +335,7 @@ Sources/
 │   └── Notifications/               # NotificationAlerter (implements QuotaAlerter)
 │
 └── App/                             # SwiftUI application
-    ├── CortexApp.swift           # Entry point, wires dependencies
+    ├── ComuxApp.swift           # Entry point, wires dependencies
     ├── Views/                       # SwiftUI views
     ├── Settings/                    # AppSettings (theme, etc.)
     └── Resources/                   # Assets, Info.plist
@@ -398,9 +359,8 @@ Sources/
 
 ## Adding New Features
 
-For implementation guidance, see:
-- [implement-feature skill](../.claude/skills/implement-feature/SKILL.md) - TDD workflow
-- [add-provider skill](../.claude/skills/add-provider/SKILL.md) - Adding AI providers
+Start from an existing provider with the closest data source, add its
+descriptor to `ProviderCatalog`, and write the tests first.
 
 ## Testing Strategy
 

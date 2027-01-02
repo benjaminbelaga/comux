@@ -15,7 +15,7 @@ struct AlibabaAuthStatusTests {
         let status = try Self.decode("""
         {
           "authenticated": true,
-          "config": "cortex-monitor",
+          "config": "comux-monitor",
           "config_file": "/Users/example/.bailian/config.json",
           "api_key": {
             "source": "config",
@@ -42,7 +42,7 @@ struct AlibabaAuthStatusTests {
     @Test("Not-authenticated reply is valid and yields no identity")
     func notAuthenticated() throws {
         let status = try Self.decode("""
-        { "authenticated": false, "config": "cortex-monitor", "message": "Not authenticated." }
+        { "authenticated": false, "config": "comux-monitor", "message": "Not authenticated." }
         """)
         #expect(status.authenticated == false)
         #expect(status.workspaceId == nil)

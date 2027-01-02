@@ -49,6 +49,6 @@ through the probe.
 |---|---|
 | `Sources/Domain/Provider/Account/AccountEnrolment.swift` | `EnrolmentState.quotaUnavailable` |
 | `Sources/App/Accounts/AccountEnrolmentService.swift` | the two-stage handshake |
-| `Sources/App/CortexApp.swift` | `registerVerifiedAccount` + `refreshAccount` wiring |
+| `Sources/App/ComuxApp.swift` | `registerVerifiedAccount` + `refreshAccount` wiring |
 | `Sources/Infrastructure/Claude/ClaudeUsageProbe.swift` | rendered-screen → stripped-stream fallback |
 | `Sources/App/Views/Overview/AccountCatalog/CatalogStrings.swift` | labels per typed state |

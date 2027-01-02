@@ -188,34 +188,6 @@ extension ZaiProvider: ProviderVisualIdentity {
     }
 }
 
-// MARK: - BedrockProvider Visual Identity
-
-extension BedrockProvider: ProviderVisualIdentity {
-    public var symbolIcon: String { "cloud.fill" }
-
-    public var iconAssetName: String { "BedrockIcon" }
-
-    public func themeColor(for scheme: ColorScheme) -> Color {
-        // AWS orange color
-        scheme == .dark
-            ? Color(red: 1.0, green: 0.6, blue: 0.2)
-            : Color(red: 0.92, green: 0.5, blue: 0.15)
-    }
-
-    public func themeGradient(for scheme: ColorScheme) -> LinearGradient {
-        LinearGradient(
-            colors: [
-                themeColor(for: scheme),
-                scheme == .dark
-                    ? Color(red: 0.85, green: 0.45, blue: 0.15)
-                    : Color(red: 0.75, green: 0.35, blue: 0.1)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-}
-
 // MARK: - AmpCodeProvider Visual Identity
 
 extension AmpCodeProvider: ProviderVisualIdentity {
@@ -321,34 +293,6 @@ extension CursorProvider: ProviderVisualIdentity {
                 scheme == .dark
                     ? Color(red: 0.15, green: 0.55, blue: 0.75)
                     : Color(red: 0.08, green: 0.45, blue: 0.60)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-}
-
-// MARK: - MiniMaxProvider Visual Identity
-
-extension MiniMaxProvider: ProviderVisualIdentity {
-    public var symbolIcon: String { "waveform" }
-
-    public var iconAssetName: String { "MiniMaxIcon" }
-
-    public func themeColor(for scheme: ColorScheme) -> Color {
-        // MiniMax brand pink-orange
-        scheme == .dark
-            ? Color(red: 0.91, green: 0.27, blue: 0.42)
-            : Color(red: 0.82, green: 0.20, blue: 0.35)
-    }
-
-    public func themeGradient(for scheme: ColorScheme) -> LinearGradient {
-        LinearGradient(
-            colors: [
-                themeColor(for: scheme),
-                scheme == .dark
-                    ? Color(red: 0.96, green: 0.53, blue: 0.24)
-                    : Color(red: 0.86, green: 0.43, blue: 0.14)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -531,19 +475,6 @@ extension AIProvider {
     }
 }
 
-// Router-backed providers are intentionally one concrete domain type. Their
-// first-class visual identity is selected by stable Cortex provider ID.
-extension RouterBackedProvider: ProviderVisualIdentity {
-    public var symbolIcon: String { ProviderVisualIdentityLookup.symbolIcon(for: id) }
-    public var iconAssetName: String { ProviderVisualIdentityLookup.iconAssetName(for: id) }
-    public func themeColor(for scheme: ColorScheme) -> Color {
-        ProviderVisualIdentityLookup.color(for: id, scheme: scheme)
-    }
-    public func themeGradient(for scheme: ColorScheme) -> LinearGradient {
-        ProviderVisualIdentityLookup.gradient(for: id, scheme: scheme)
-    }
-}
-
 // MARK: - Static Provider Identity Lookup
 
 /// Static helpers to look up provider visual identity by ID string.
@@ -576,10 +507,6 @@ enum ProviderVisualIdentityLookup {
             return scheme == .dark
                 ? Color(red: 0.35, green: 0.60, blue: 1.0)
                 : Color(red: 0.23, green: 0.51, blue: 0.96)
-        case "bedrock":
-            return scheme == .dark
-                ? Color(red: 1.0, green: 0.6, blue: 0.2)
-                : Color(red: 0.92, green: 0.5, blue: 0.15)
         case "ampcode":
             // AmpCode orange
             return scheme == .dark
@@ -593,10 +520,6 @@ enum ProviderVisualIdentityLookup {
             return scheme == .dark
                 ? Color(red: 0.55, green: 0.35, blue: 0.85)
                 : Color(red: 0.45, green: 0.25, blue: 0.75)
-        case "minimax":
-            return scheme == .dark
-                ? Color(red: 0.91, green: 0.27, blue: 0.42)
-                : Color(red: 0.82, green: 0.20, blue: 0.35)
         case "qwen", "alibaba":
             return scheme == .dark
                 ? Color(red: 1.0, green: 0.47, blue: 0.0)
@@ -678,10 +601,6 @@ enum ProviderVisualIdentityLookup {
             secondaryColor = scheme == .dark
                 ? Color(red: 0.30, green: 0.45, blue: 0.85)
                 : Color(red: 0.20, green: 0.35, blue: 0.75)
-        case "bedrock":
-            secondaryColor = scheme == .dark
-                ? Color(red: 0.85, green: 0.45, blue: 0.15)
-                : Color(red: 0.75, green: 0.35, blue: 0.1)
         case "ampcode":
             secondaryColor = scheme == .dark
                 ? Color(red: 0.85, green: 0.20, blue: 0.15)
@@ -694,10 +613,6 @@ enum ProviderVisualIdentityLookup {
             secondaryColor = scheme == .dark
                 ? Color(red: 0.70, green: 0.45, blue: 0.95)
                 : Color(red: 0.60, green: 0.35, blue: 0.85)
-        case "minimax":
-            secondaryColor = scheme == .dark
-                ? Color(red: 0.96, green: 0.53, blue: 0.24)
-                : Color(red: 0.86, green: 0.43, blue: 0.14)
         case "qwen", "alibaba":
             secondaryColor = scheme == .dark
                 ? Color(red: 0.85, green: 0.25, blue: 0.0)
@@ -767,11 +682,9 @@ enum ProviderVisualIdentityLookup {
         case "copilot": return "CopilotIcon"
         case "antigravity": return "AntigravityIcon"
         case "glm", "zai": return "ZaiIcon"
-        case "bedrock": return "BedrockIcon"
         case "ampcode": return "AmpCodeIcon"
         case "kimi": return "KimiIcon"
         case "kiro": return "KiroIcon"
-        case "minimax": return "MiniMaxIcon"
         case "qwen", "alibaba": return "AlibabaIcon"
         case "local": return "QuestionIcon"
         case "deepseek": return "DeepSeekIcon"
@@ -790,7 +703,7 @@ enum ProviderVisualIdentityLookup {
     /// Short display abbreviation for a runtime model id (e.g. "MiniMax-M3"
     /// → "M3"). Returns nil when the id is unknown — caller falls back to a
     /// harness-only label. SSOT lives in
-    /// `~/repos/llm-router/config/providers.yaml#display_abbreviations` and is
+    /// `ModelAbbreviation.generated.json` and is
     /// rendered at build time into `ModelAbbreviation.generated.json`.
     static func abbreviation(for modelId: String?) -> String? {
         ModelAbbreviation.abbreviation(for: modelId)
@@ -806,11 +719,9 @@ enum ProviderVisualIdentityLookup {
         case "antigravity": return "Antigravity"
         case "glm": return "GLM"
         case "zai": return "Z.ai"
-        case "bedrock": return "AWS Bedrock"
         case "ampcode": return "Amp"
         case "kimi": return "Kimi"
         case "kiro": return "Kiro"
-        case "minimax": return "MiniMax"
         case "qwen": return "Qwen"
         case "alibaba": return "Alibaba"
         case "local": return "Local"
@@ -836,11 +747,9 @@ enum ProviderVisualIdentityLookup {
         case "copilot": return "chevron.left.forwardslash.chevron.right"
         case "antigravity": return "wand.and.stars"
         case "glm", "zai": return "z.square.fill"
-        case "bedrock": return "cloud.fill"
         case "ampcode": return "bolt.fill"
         case "kimi": return "k.square.fill"
         case "kiro": return "wand.and.stars.inverse"
-        case "minimax": return "waveform"
         case "qwen", "alibaba": return "cloud.fill"
         case "local": return "desktopcomputer"
         case "deepseek": return "d.square.fill"

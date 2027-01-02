@@ -9,9 +9,6 @@ enum AccountDiagnostics {
     static var requested: Bool {
         CommandLine.arguments.contains("--diagnose-accounts") || CommandLine.arguments.contains("--add-clipboard-account")
             || CommandLine.arguments.contains("--add-clipboard-accounts")
-            || CommandLine.arguments.contains("--unify-opencode-accounts")
-            || CommandLine.arguments.contains("--unify-ollama-accounts")
-            || CommandLine.arguments.contains("--unify-commandcode-accounts")
             || CommandLine.arguments.contains("--repair-login-item")
     }
 
@@ -19,28 +16,6 @@ enum AccountDiagnostics {
         if CommandLine.arguments.contains("--repair-login-item") { return repairLoginItem() }
         let settings = JSONSettingsRepository.shared
         APIAccountCredentials.importLocalAccounts(settings: settings)
-        let unifyOllama = CommandLine.arguments.contains("--unify-ollama-accounts")
-        let unifyCommandCode = CommandLine.arguments.contains("--unify-commandcode-accounts")
-        if CommandLine.arguments.contains("--unify-opencode-accounts") || unifyOllama || unifyCommandCode {
-            // Dry run unless --apply. Runs as Cortex, so its own Keychain items never prompt.
-            let apply = CommandLine.arguments.contains("--apply")
-            do {
-                let pool: any FailoverKeyPool = unifyCommandCode ? CommandCodeFailoverPool()
-                    : OpenCodeFailoverPool(loader: unifyOllama ? .ollamaCloud() : OpenCodeCredentialLoader())
-                let outcomes = try OpenCodeAccountUnifier.unify(settings: settings,
-                    credentials: KeychainCredentialRepository.shared, pool: pool,
-                    providerId: unifyCommandCode ? "commandcode" : (unifyOllama ? "ollama" : "opencode-go"), apply: apply)
-                for o in outcomes {
-                    print("\(apply ? "" : "[dry-run] ")\(o.label): \(o.action)"
-                          + (o.orphanedCredentialKey.map { " · Keychain item kept: \($0)" } ?? ""))
-                }
-                if outcomes.isEmpty { print("No Keychain-backed \(unifyCommandCode ? "Command Code" : (unifyOllama ? "Ollama" : "OpenCode Go")) account — nothing to unify.") }
-                return 0
-            } catch {
-                print("Unify failed: \(error.localizedDescription); nothing printed contains a key.")
-                return 1
-            }
-        }
         if let index = CommandLine.arguments.firstIndex(of: "--add-clipboard-account") {
             guard CommandLine.arguments.indices.contains(index + 2) else { return 2 }
             let provider = CommandLine.arguments[index + 1]
@@ -96,9 +71,9 @@ enum AccountDiagnostics {
         return failures == 0 ? 0 : 1
     }
 
-    /// `Cortex --repair-login-item`: the installed app (re)registers itself at
+    /// `Comux --repair-login-item`: the installed app (re)registers itself at
     /// login; any other bundle (Debug, DerivedData, backup) unregisters itself so
-    /// it stops launching a second Cortex at every reboot.
+    /// it stops launching a second Comux at every reboot.
     private static func repairLoginItem() -> Int32 {
         let path = Bundle.main.bundlePath
         let service = SMAppService.mainApp

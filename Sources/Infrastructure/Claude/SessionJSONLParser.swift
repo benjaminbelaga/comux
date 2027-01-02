@@ -14,6 +14,8 @@ struct TokenUsageRecord: Sendable, Equatable {
     let cacheCreationTokens: Int
     let cacheReadTokens: Int
     let timestamp: Date
+    /// Part of `cacheCreationTokens` kept one hour, which has its own price.
+    var cacheCreation1hTokens: Int = 0
 
     var totalTokens: Int {
         inputTokens + outputTokens
@@ -70,7 +72,8 @@ struct SessionJSONLParser {
             outputTokens: usage["output_tokens"] as? Int ?? 0,
             cacheCreationTokens: usage["cache_creation_input_tokens"] as? Int ?? 0,
             cacheReadTokens: usage["cache_read_input_tokens"] as? Int ?? 0,
-            timestamp: timestamp
+            timestamp: timestamp,
+            cacheCreation1hTokens: (usage["cache_creation"] as? [String: Any])?["ephemeral_1h_input_tokens"] as? Int ?? 0
         )
     }
 }

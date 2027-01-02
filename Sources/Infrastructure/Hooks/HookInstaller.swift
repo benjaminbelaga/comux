@@ -1,11 +1,11 @@
 import Foundation
 import Domain
 
-/// Installs and uninstalls Cortex hooks in ~/.claude/settings.json.
-/// Hook commands use the __claudebar_hook function wrapper for identification.
+/// Installs and uninstalls Comux hooks in ~/.claude/settings.json.
+/// Hook commands use the __comux_app_hook function wrapper for identification.
 public enum HookInstaller {
-    /// The marker function name used to identify Cortex hooks
-    static let hookMarker = "__claudebar_hook"
+    /// The marker function name used to identify Comux hooks
+    static let hookMarker = "__comux_app_hook"
 
     /// The settings file path
     public static var settingsPath: String {
@@ -15,7 +15,7 @@ public enum HookInstaller {
 
     /// The hook command template. Port is read from the discovery file at runtime.
     static let hookCommand = """
-    __claudebar_hook() { PORT=$(cat "$HOME/.claude/claudebar-hook-port" 2>/dev/null || echo \(HookConstants.defaultPort)); cat | curl -s -X POST "http://localhost:${PORT}/hook" -H 'Content-Type: application/json' -d @- > /dev/null 2>&1 & }; __claudebar_hook
+    __comux_app_hook() { PORT=$(cat "$HOME/.claude/comux-app-hook-port" 2>/dev/null || echo \(HookConstants.defaultPort)); cat | curl -s -X POST "http://localhost:${PORT}/hook" -H 'Content-Type: application/json' -d @- > /dev/null 2>&1 & }; __comux_app_hook
     """
 
     /// The event names to register hooks for
@@ -49,9 +49,9 @@ public enum HookInstaller {
         for event in hookEvents {
             var matcherEntries = hooks[event] as? [[String: Any]] ?? [[String: Any]]()
 
-            // Remove any existing Cortex matcher entries for this event
+            // Remove any existing Comux matcher entries for this event
             matcherEntries.removeAll { entry in
-                containsCortexHook(in: entry)
+                containsComuxHook(in: entry)
             }
 
             // Add the new hook in matcher format
@@ -72,7 +72,7 @@ public enum HookInstaller {
         try writeSettings(settings)
     }
 
-    /// Uninstalls Cortex hooks from the Claude settings file.
+    /// Uninstalls Comux hooks from the Claude settings file.
     /// Preserves hooks from other tools.
     public static func uninstall() throws {
         guard var settings = try? readOrCreateSettings() else { return }
@@ -82,7 +82,7 @@ public enum HookInstaller {
             guard var matcherEntries = hooks[event] as? [[String: Any]] else { continue }
 
             matcherEntries.removeAll { entry in
-                containsCortexHook(in: entry)
+                containsComuxHook(in: entry)
             }
 
             if matcherEntries.isEmpty {
@@ -101,7 +101,7 @@ public enum HookInstaller {
         try writeSettings(settings)
     }
 
-    /// Detects whether Cortex hooks are currently installed.
+    /// Detects whether Comux hooks are currently installed.
     public static func isInstalled() -> Bool {
         guard let settings = readSettings(),
               let hooks = settings["hooks"] as? [String: Any] else {
@@ -112,13 +112,13 @@ public enum HookInstaller {
         return hooks.values.contains { value in
             guard let matcherEntries = value as? [[String: Any]] else { return false }
             return matcherEntries.contains { entry in
-                containsCortexHook(in: entry)
+                containsComuxHook(in: entry)
             }
         }
     }
 
-    /// Checks if a matcher entry contains a Cortex hook command.
-    private static func containsCortexHook(in matcherEntry: [String: Any]) -> Bool {
+    /// Checks if a matcher entry contains a Comux hook command.
+    private static func containsComuxHook(in matcherEntry: [String: Any]) -> Bool {
         guard let innerHooks = matcherEntry["hooks"] as? [[String: Any]] else { return false }
         return innerHooks.contains { hook in
             guard let command = hook["command"] as? String else { return false }

@@ -41,7 +41,7 @@ commit_file() { # repo path content message
 }
 
 # 1. The real repository is clean over its whole history (baseline).
-"$ROOT/scripts/secret-scan.sh" --all >/dev/null 2>&1 || fail "the Cortex history itself has a finding"
+"$ROOT/scripts/secret-scan.sh" --all >/dev/null 2>&1 || fail "the Comux history itself has a finding"
 pass=$((pass+1))
 
 # 2. A commit carrying a credential is refused; output is redacted.

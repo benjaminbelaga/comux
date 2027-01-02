@@ -9,7 +9,7 @@ enum ThemeMode: String, CaseIterable {
     case dark
     case system
     case cli
-    case yoyaku
+    case slate
     case christmas
 
     var displayName: String {
@@ -18,7 +18,7 @@ enum ThemeMode: String, CaseIterable {
         case .dark: "Dark"
         case .system: "System"
         case .cli: "CLI"
-        case .yoyaku: "Yoyaku"
+        case .slate: "Slate"
         case .christmas: "Christmas"
         }
     }
@@ -29,7 +29,7 @@ enum ThemeMode: String, CaseIterable {
         case .dark: "moon.stars.fill"
         case .system: "circle.lefthalf.filled"
         case .cli: "terminal.fill"
-        case .yoyaku: "brain.fill"
+        case .slate: "circle.lefthalf.filled"
         case .christmas: "snowflake"
         }
     }
@@ -44,9 +44,9 @@ enum ThemeMode: String, CaseIterable {
         self == .cli
     }
 
-    /// Whether this theme uses YOYAKU-specific colors
-    var isYoyaku: Bool {
-        self == .yoyaku
+    /// Whether this theme uses the Slate colors
+    var isSlate: Bool {
+        self == .slate
     }
 }
 
@@ -65,7 +65,7 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: - Cortex App Theme
+// MARK: - Comux App Theme
 // Adaptive purple-pink gradients with glassmorphism
 // Distinct aesthetics for light and dark modes
 
@@ -632,16 +632,6 @@ extension AppTheme {
             return scheme == .dark
                 ? Color(red: 0.35, green: 0.60, blue: 1.0)
                 : Color(red: 0.23, green: 0.51, blue: 0.96)
-        case "bedrock":
-            // AWS orange color
-            return scheme == .dark
-                ? Color(red: 1.0, green: 0.60, blue: 0.20)
-                : Color(red: 0.92, green: 0.47, blue: 0.07)
-        case "minimax":
-            // MiniMax brand pink-orange
-            return scheme == .dark
-                ? Color(red: 0.91, green: 0.27, blue: 0.42)
-                : Color(red: 0.82, green: 0.20, blue: 0.35)
         case "deepseek":
             // DeepSeek brand blue
             return scheme == .dark
@@ -714,16 +704,6 @@ extension AppTheme {
             secondaryColor = scheme == .dark
                 ? Color(red: 0.30, green: 0.45, blue: 0.85)
                 : Color(red: 0.20, green: 0.35, blue: 0.75)
-        case "bedrock":
-            // AWS orange gradient
-            secondaryColor = scheme == .dark
-                ? Color(red: 0.85, green: 0.40, blue: 0.15)
-                : Color(red: 0.75, green: 0.30, blue: 0.05)
-        case "minimax":
-            // MiniMax pink-to-orange gradient
-            secondaryColor = scheme == .dark
-                ? Color(red: 0.96, green: 0.53, blue: 0.24)
-                : Color(red: 0.86, green: 0.43, blue: 0.14)
         case "deepseek":
             // DeepSeek blue gradient
             secondaryColor = scheme == .dark
@@ -782,8 +762,6 @@ extension AppTheme {
         case "copilot": return "CopilotIcon"
         case "antigravity": return "AntigravityIcon"
         case "glm", "zai": return "ZaiIcon"
-        case "bedrock": return "BedrockIcon"
-        case "minimax": return "MiniMaxIcon"
         case "deepseek": return "DeepSeekIcon"
         case "qwen", "alibaba": return "AlibabaIcon"
         case "local": return "QuestionIcon"
@@ -807,8 +785,6 @@ extension AppTheme {
         case "antigravity": return "Antigravity"
         case "glm": return "GLM"
         case "zai": return "Z.ai"
-        case "bedrock": return "AWS Bedrock"
-        case "minimax": return "MiniMax"
         case "deepseek": return "DeepSeek"
         case "qwen": return "Qwen"
         case "alibaba": return "Alibaba"
@@ -991,8 +967,8 @@ struct ThemeSwitcherButton: View {
         case .light: themeMode = .dark
         case .dark: themeMode = .system
         case .system: themeMode = .cli
-        case .cli: themeMode = .yoyaku
-        case .yoyaku: themeMode = .christmas
+        case .cli: themeMode = .slate
+        case .slate: themeMode = .christmas
         case .christmas: themeMode = .light
         }
     }
@@ -1010,7 +986,7 @@ struct ThemeProvider: ViewModifier {
         case .dark: .dark
         case .system: systemColorScheme
         case .cli: .dark  // CLI uses dark mode base
-        case .yoyaku: .dark  // YOYAKU uses dark mode base
+        case .slate: .dark  // Slate uses the dark mode base
         case .christmas: .dark  // Christmas uses dark mode base
         }
     }

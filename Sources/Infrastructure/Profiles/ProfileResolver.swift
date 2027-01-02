@@ -129,7 +129,7 @@ public struct ProfileResolver: ProfileResolving {
     }
 
     /// Lowercased, `-`-separated slug; non-alphanumerics collapse to a single
-    /// separator. Matches `AccountConnectRunner`'s slugging so an enrolled
+    /// separator, stable so that an enrolled
     /// directory is later re-found.
     static func slug(_ label: String) -> String {
         let mapped = label.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }

@@ -4,7 +4,7 @@ import Infrastructure
 
 /// Opens a non-secret command in a terminal. A successful AppleScript launch
 /// means only that the terminal opened; the command itself remains responsible
-/// for writing its authentication or mission receipt.
+/// for writing its authentication.
 ///
 /// Up to 2026-09-27 this ran `osascript` with a `Pipe` and called
 /// `waitUntilExit()` before reading it (audit V2-06/T12). Three failures hid

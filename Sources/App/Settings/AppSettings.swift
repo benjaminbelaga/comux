@@ -3,9 +3,9 @@ import Domain
 import Infrastructure
 import ServiceManagement
 
-/// Observable settings manager for Cortex preferences.
+/// Observable settings manager for Comux preferences.
 /// Thin `@Observable` wrapper around `AppSettingsRepository` for SwiftUI reactivity.
-/// All persistence is delegated to the repository (`~/.claudebar/settings.json`).
+/// All persistence is delegated to the repository (`~/.comux/settings.json`).
 @MainActor
 @Observable
 public final class AppSettings {
@@ -275,20 +275,6 @@ public final class AppSettings {
         }
     }
 
-    /// Selected "Priority" recommendation profile (plan / execute / flexible).
-    public var routeProfile: RouterRouteNow.Profile {
-        didSet {
-            repository.setRouteProfile(routeProfile)
-        }
-    }
-
-    /// Whether the "Priority" card is expanded (default: collapsed).
-    public var priorityCardExpanded: Bool {
-        didSet {
-            repository.setPriorityCardExpanded(priorityCardExpanded)
-        }
-    }
-
     /// What the menu-bar glyph shows (text / running cat / both).
     public var menuBarGlyphMode: MenuBarGlyphMode {
         didSet {
@@ -338,7 +324,7 @@ public final class AppSettings {
 
     /// Whether the passive Claude status-line adapter is enabled.
     /// Opt-in: when flipped on, `ClaudeStatusLineInstaller.install()`
-    /// writes a shim under `~/.claudebar/bin/` and patches the user's
+    /// writes a shim under `~/.comux/bin/` and patches the user's
     /// `statusLine.command` in `~/.claude/settings.json`. Flipping off
     /// restores the original command byte-for-byte.
     public var claudeStatusLineAdapterEnabled: Bool {
@@ -398,7 +384,7 @@ public final class AppSettings {
             do {
                 if launchAtLogin {
                     // Only /Applications release builds: a Debug build that registers
-                    // becomes a second Cortex at every login (LoginItemPolicy).
+                    // becomes a second Comux at every login (LoginItemPolicy).
                     guard LoginItemPolicy.canRegister(bundlePath: Bundle.main.bundlePath,
                                                       isDebugBuild: Self.isDebugBuild) else {
                         launchAtLogin = false
@@ -455,8 +441,6 @@ public final class AppSettings {
         self.overviewExpandedGroups = repository.overviewExpandedGroups()
         self.preferredModels = repository.preferredModels()
         self.providerPreferredModel = repository.providerPreferredModel()
-        self.routeProfile = repository.routeProfile()
-        self.priorityCardExpanded = repository.priorityCardExpanded()
         self.menuBarGlyphMode = repository.menuBarGlyphMode()
         self.backgroundSyncEnabled = repository.backgroundSyncEnabled()
         self.backgroundSyncInterval = repository.backgroundSyncInterval()
@@ -520,25 +504,23 @@ public final class AppSettings {
     /// at init) so a settings change applies on the next popover open.
     public var tmuxSocketNames: [String] { repository.tmuxSocketNames() }
     public var codex: CodexSettingsRepository { repository }
-    public var kimi: KimiSettingsRepository { repository }
+    public var kimi: JSONSettingsRepository { repository }
     public var copilot: CopilotSettingsRepository { repository }
     public var zai: ZaiSettingsRepository { repository }
-    public var bedrock: BedrockSettingsRepository { repository }
-    public var minimax: MiniMaxSettingsRepository { repository }
     public var deepseek: DeepSeekSettingsRepository { repository }
     public var alibaba: AlibabaSettingsRepository { repository }
     public var vercel: VercelSettingsRepository { repository }
     public var hook: HookSettingsRepository { repository }
     public var notify: NotifySettingsRepository { repository }
 
-    // MARK: - Module Presentation (visibilité + suivi)
+    // MARK: - Module Presentation (visibility + follow)
 
-    /// Révision des réglages de modules. Touchée à chaque écriture pour que les
-    /// vues qui filtrent sur la présentation se redessinent : SwiftUI observe
-    /// les propriétés stockées, pas les lectures directes du store.
+    /// Revision of the module settings. Bumped on every write so that views which
+    /// filter on presentation redraw: SwiftUI observes stored properties, not direct
+    /// store reads.
     public private(set) var modulesRevision: Int = 0
 
-    /// Visibilité effective d'un module (réglage stocké, sinon défaut déclaré).
+    /// Effective visibility of a module (stored setting, else the declared default).
     public func moduleVisibility(_ module: FeatureModule) -> ModuleVisibility {
         moduleVisibility(id: module.rawValue, fallback: module.defaultVisibility)
     }
@@ -547,10 +529,10 @@ public final class AppSettings {
         setModuleVisibility(visibility, id: module.rawValue)
     }
 
-    /// Variante par identifiant libre : un module (`sessions`) ou un outil
-    /// (`claude`, `opencode-go`) partagent le même mécanisme de présentation.
+    /// Free-identifier variant: a module (`sessions`) and a tool (`claude`,
+    /// `opencode-go`) share the same presentation mechanism.
     public func moduleVisibility(id: String, fallback: ModuleVisibility) -> ModuleVisibility {
-        _ = modulesRevision   // enregistre la dépendance d'observation
+        _ = modulesRevision   // registers the observation dependency
         return repository.moduleVisibility(forModule: id, default: fallback)
     }
 
@@ -559,11 +541,11 @@ public final class AppSettings {
         modulesRevision += 1
     }
 
-    /// Suivi d'un outil/connexion : `providers.<id>.isEnabled`, avec le défaut
-    /// déclaré par le descripteur (une connexion optionnelle reste éteinte).
+    /// Whether a tool or connection is followed: `providers.<id>.isEnabled`, with the
+    /// descriptor's default (an optional connection stays off).
     public func isFollowed(providerId: String) -> Bool {
         _ = modulesRevision
-        let fallback = ProviderCatalog.descriptor(forId: providerId)?.defaultEnabled ?? false
+        let fallback = ProviderCatalog.descriptor(forId: providerId) != nil
         return repository.isEnabled(forProvider: providerId, defaultValue: fallback)
     }
 
@@ -572,8 +554,8 @@ public final class AppSettings {
         modulesRevision += 1
     }
 
-    /// Options du module sessions stockées comme une visibilité : sous-agents,
-    /// état « en attente », etc. — un seul mécanisme, aucune clé ad hoc.
+    /// Options of the sessions module stored like a visibility (subagents, waiting
+    /// state, and so on): one mechanism, no ad hoc keys.
     public func sessionOption(_ id: String, fallback: ModuleVisibility = .visible) -> ModuleVisibility {
         moduleVisibility(id: "sessions.\(id)", fallback: fallback)
     }
@@ -585,7 +567,7 @@ public final class AppSettings {
     /// Extension config repository for dynamic extension provider settings.
     public let extensionConfig: any ExtensionConfigRepository = JSONExtensionConfigRepository(
         settingsStore: .shared,
-        credentialStore: CortexRuntime.credentials
+        credentialStore: ComuxRuntime.credentials
     )
 }
 

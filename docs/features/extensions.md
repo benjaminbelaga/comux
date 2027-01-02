@@ -1,6 +1,6 @@
 # Extensions Feature
 
-User-built provider extensions for Cortex. Drop a folder with a `manifest.json` and probe scripts into `~/.claudebar/extensions/` to add custom AI provider monitoring with your own data sources and card layouts.
+User-built provider extensions for Comux. Drop a folder with a `manifest.json` and probe scripts into `~/Library/Application Support/app.comux.Comux/extensions/` to add custom AI provider monitoring with your own data sources and card layouts.
 
 ---
 
@@ -8,10 +8,10 @@ User-built provider extensions for Cortex. Drop a folder with a `manifest.json` 
 
 ```bash
 # Create an extension
-mkdir -p ~/.claudebar/extensions/my-provider
+mkdir -p "$HOME/Library/Application Support/app.comux.Comux/extensions/my-provider"
 
 # Add manifest.json (defines sections + probe commands)
-cat > ~/.claudebar/extensions/my-provider/manifest.json <<'EOF'
+cat > "$HOME/Library/Application Support/app.comux.Comux/extensions/my-provider/manifest.json" <<'EOF'
 {
     "id": "my-provider",
     "name": "My Provider",
@@ -38,17 +38,17 @@ cat > ~/.claudebar/extensions/my-provider/manifest.json <<'EOF'
 EOF
 
 # Add probe script (any language — just output JSON to stdout)
-# Config values are injected as CLAUDEBAR_* environment variables
-cat > ~/.claudebar/extensions/my-provider/probe.sh <<'PROBE'
+# Config values are injected as COMUX_* environment variables
+cat > "$HOME/Library/Application Support/app.comux.Comux/extensions/my-provider/probe.sh" <<'PROBE'
 #!/bin/sh
-curl -s -H "Authorization: Bearer $CLAUDEBAR_API_KEY" \
+curl -s -H "Authorization: Bearer $COMUX_API_KEY" \
      https://api.example.com/usage | jq '{
     "quotas": [{"type": "weekly", "percentRemaining": (.remaining / .limit * 100)}]
 }'
 PROBE
-chmod +x ~/.claudebar/extensions/my-provider/probe.sh
+chmod +x "$HOME/Library/Application Support/app.comux.Comux/extensions/my-provider/probe.sh"
 
-# Restart Cortex — extension appears as a provider
+# Restart Comux — extension appears as a provider
 # Open Settings to configure the API key
 ```
 
@@ -72,7 +72,7 @@ chmod +x ~/.claudebar/extensions/my-provider/probe.sh
 
 ### Config Fields
 
-Declare user-configurable settings that appear in Cortex's Settings UI. Values are injected into probe scripts as environment variables.
+Declare user-configurable settings that appear in Comux's Settings UI. Values are injected into probe scripts as environment variables.
 
 | Field | Required | Description |
 |-------|----------|-------------|
@@ -98,27 +98,27 @@ Declare user-configurable settings that appear in Cortex's Settings UI. Values a
 
 #### Environment Variable Injection
 
-Config values are injected into probe scripts as `CLAUDEBAR_*` environment variables. The field `id` is converted to `UPPER_SNAKE_CASE`:
+Config values are injected into probe scripts as `COMUX_*` environment variables. The field `id` is converted to `UPPER_SNAKE_CASE`:
 
 | Field ID | Environment Variable |
 |----------|---------------------|
-| `apiKey` | `CLAUDEBAR_API_KEY` |
-| `baseUrl` | `CLAUDEBAR_BASE_URL` |
-| `monthly_budget` | `CLAUDEBAR_MONTHLY_BUDGET` |
-| `base-url` | `CLAUDEBAR_BASE_URL` |
+| `apiKey` | `COMUX_API_KEY` |
+| `baseUrl` | `COMUX_BASE_URL` |
+| `monthly_budget` | `COMUX_MONTHLY_BUDGET` |
+| `base-url` | `COMUX_BASE_URL` |
 
 #### Config Storage
 
-- **Non-secret fields** → `~/.claudebar/settings.json` under `extensions.<id>.<fieldId>`
+- **Non-secret fields** → `~/Library/Application Support/app.comux.Comux/settings.json` under `extensions.<id>.<fieldId>`
 - **Secret fields** (`type: "secret"`) → the macOS Keychain (service
-  `fr.yoyaku.cortex.credentials`, account `ext-<id>-<fieldId>`). A value left in
+  `app.comux.Comux.credentials`, account `ext-<id>-<fieldId>`). A value left in
   UserDefaults by an older build is migrated on first read — written to the
   Keychain, read back to prove the write landed, and only then removed; if the
   write is refused (an ad-hoc-signed build has no stable Keychain identity) the
   legacy value is kept and returned rather than lost.
 
 ```json
-// ~/.claudebar/settings.json
+// ~/Library/Application Support/app.comux.Comux/settings.json
 {
     "extensions": {
         "openrouter": {
@@ -133,9 +133,9 @@ Config values are injected into probe scripts as `CLAUDEBAR_*` environment varia
 #### Required Fields Gate the Probe
 
 A field marked `"required": true` is a hard gate, not a hint. Before a probe runs,
-Cortex checks every required field for a stored value or a `default`:
+Comux checks every required field for a stored value or a `default`:
 
-- **All required fields satisfied** → the probe runs with the usual `CLAUDEBAR_*`
+- **All required fields satisfied** → the probe runs with the usual `COMUX_*`
   environment.
 - **Any required field has neither a stored value nor a `default`** → the probe is
   **not run at all**. `ScriptProbe` throws a typed `ExtensionProbeError.unconfigured`
@@ -148,7 +148,7 @@ An unset **optional** field stays silent: it is simply left out of the environme
 and the probe runs with the remaining values. The distinction is deliberate — a
 required key must never be silently dropped from the environment, because a probe
 that runs without it either fails deep in the data layer (an error the user cannot
-attribute) or, worse, quietly returns less data. Cortex's doctrine is honest
+attribute) or, worse, quietly returns less data. Comux's doctrine is honest
 states, so a missing required key is surfaced as a missing configuration rather
 than run.
 
@@ -183,7 +183,7 @@ Probe scripts are executed via `/bin/sh -c <command>` in the extension directory
 2. Print valid JSON to stdout
 3. Complete within the configured timeout
 
-Config values are available as `CLAUDEBAR_*` environment variables (see [Config Fields](#config-fields)). If any `required` field is missing, the probe is not run at all (see [Required Fields Gate the Probe](#required-fields-gate-the-probe)).
+Config values are available as `COMUX_*` environment variables (see [Config Fields](#config-fields)). If any `required` field is missing, the probe is not run at all (see [Required Fields Gate the Probe](#required-fields-gate-the-probe)).
 
 Each section type expects a specific JSON key in the output:
 
@@ -350,16 +350,16 @@ An OpenRouter extension with API key config, status checks, and usage tracking:
 }
 ```
 
-Each probe runs independently on its own interval, so fast health checks don't wait for heavy analytics. Probe scripts access `$CLAUDEBAR_API_KEY` and `$CLAUDEBAR_MONTHLY_BUDGET` automatically.
+Each probe runs independently on its own interval, so fast health checks don't wait for heavy analytics. Probe scripts access `$COMUX_API_KEY` and `$COMUX_MONTHLY_BUDGET` automatically.
 
 ---
 
 ## Architecture
 
 ```
-CortexApp.init()
+ComuxApp.init()
 └── ExtensionRegistry.loadExtensions(into: monitor)
-    └── ExtensionDirectoryScanner.scan(~/.claudebar/extensions/)
+    └── ExtensionDirectoryScanner.scan(~/Library/Application Support/app.comux.Comux/extensions/)
         └── For each valid manifest.json:
             ├── Parse → ExtensionManifest (with configFields)
             ├── Create ScriptProbe per section (with config injection)
@@ -433,7 +433,7 @@ public struct ConfigField: Sendable, Equatable, Codable {
     public let options: [String]?       // for .choice type
 
     public var isSecret: Bool           // true when type == .secret
-    public var environmentVariableName: String  // "apiKey" → "CLAUDEBAR_API_KEY"
+    public var environmentVariableName: String  // "apiKey" → "COMUX_API_KEY"
     public func effectiveValue(stored: String?) -> String?  // stored ?? default
 }
 ```
@@ -547,14 +547,14 @@ Tests/
     let manifest = try ExtensionManifest.parse(from: json.data(using: .utf8)!)
     #expect(manifest.configFields.count == 2)
     #expect(manifest.configFields[0].type == .secret)
-    #expect(manifest.configFields[0].environmentVariableName == "CLAUDEBAR_API_KEY")
+    #expect(manifest.configFields[0].environmentVariableName == "COMUX_API_KEY")
 }
 ```
 
 Run extension tests:
 
 ```bash
-xcodebuild test -scheme Cortex-Workspace -workspace Cortex.xcworkspace \
+xcodebuild test -scheme Comux-Workspace -workspace Comux.xcworkspace \
   -destination 'platform=macOS,arch=arm64' \
   -only-testing:DomainTests/ConfigFieldTests \
   -only-testing:DomainTests/ExtensionManifestTests \

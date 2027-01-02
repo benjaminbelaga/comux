@@ -2,16 +2,15 @@ import SwiftUI
 import Domain
 import Infrastructure
 
-/// "Ce que j'utilise" card: live + 24h session counts per harness, the REAL
+/// Sessions card: 24h session counts per harness, the REAL
 /// tmux session count, and the Claude lifecycle timeline (forks, compactions)
-/// — Ben's ask, 2026-08-18 + 2026-08-24 (tmux truth).
+/// (tmux is the source of truth).
 struct SessionsCardView: View {
     let tracker: HarUsageTracker
     let sessionMonitor: SessionMonitor
 
     @Environment(\.appTheme) private var theme
     @State private var tmuxCount: Int?
-    @State private var runtime: LLMRuntimeSnapshot?
     @State private var isExpanded = false
     @State private var settings = AppSettings.shared
     @State private var sessionsActivity = SessionsActivityModel()
@@ -35,47 +34,24 @@ struct SessionsCardView: View {
                 }
                 .buttonStyle(.plain)
                 .help(isExpanded ? "Collapse activity" : "Show activity details")
-                if let liveClaude = tracker.liveClaude {
-                    Text("\(liveClaude) active")
-                        .font(theme.font(size: 10))
-                        .foregroundStyle(theme.textTertiary)
-                        .help("Running Claude processes (source: Guardian) — this is NOT the tmux session count.")
-                }
             }
 
             // The big number per harness is the 24h transcript count; only
-            // Claude/Codex expose a live gauge. Labels made explicit so "32
-            // actives" is no longer mistaken for tmux (Ben 2026-08-24).
-            // Identity glyphs use the same BMP-safe alphabet as tmux:
-            // ◆ (Claude), ◎ (Codex), K (Kimi), Q (Qwen), `tmux` for the
-            // terminal sessions counter. The model abbreviation ("›M3",
-            // "›S5", …) appears below the glyph when the LLMRuntimeInspector
-            // surfaces a per-harness model id; otherwise the cell falls back
-            // to the harness-only label. See
-            // ~/repos/Cortex/Sources/Domain/Provider/ModelAbbreviation.swift
-            // and the same identity map in
-            // ~/.tmux/scripts/agent-tmux-state.py (rules/81: one alphabet,
-            // two surfaces).
+            // Identity glyphs: ◆ (Claude), ◎ (Codex), K (Kimi), Q (Qwen) and
+            // `tmux` for the terminal sessions counter.
             HStack(spacing: 0) {
-                harnessCell("Claude", glyph: "◆", providerId: "claude",
-                            live: tracker.liveClaude, day: tracker.counts24h?.claude)
-                harnessCell("Codex", glyph: "◎", providerId: "codex",
-                            live: tracker.liveCodex, day: tracker.counts24h?.codex)
-                harnessCell("Kimi", glyph: "K", providerId: "kimi",
-                            live: nil, day: tracker.counts24h?.kimi)
-                harnessCell("Qwen", glyph: "Q", providerId: "qwen",
-                            live: nil, day: tracker.counts24h?.qwen)
-                // OpenCode a un compteur vivant (Guardian) comme Claude/Codex —
-                // il était collecté mais jamais affiché dans cette rangée.
-                harnessCell("OpenCode", glyph: "{}", providerId: "opencode",
-                            live: tracker.liveOpencode, day: nil,
-                            windowLabel: "live")
-                harnessCell("tmux", glyph: "tmux", providerId: nil,
-                            live: nil, day: tmuxCount, windowLabel: "sessions")
-                // cmux voisine tmux (même rangée, même famille terminal) au lieu
-                // d'être reléguée plus bas — Ben, 2026-09-25.
-                harnessCell("cmux", glyph: "cmux", providerId: nil,
-                            live: nil, day: cmuxPaneCount, windowLabel: "panes")
+                ForEach(transcriptCells, id: \.id) { cell in
+                    harnessCell(cell.name, glyph: cell.glyph, providerId: cell.id,
+                                live: nil, day: cell.count)
+                }
+                if let tmuxCount, tmuxCount > 0 {
+                    harnessCell("tmux", glyph: "tmux", providerId: nil,
+                                live: nil, day: tmuxCount, windowLabel: "sessions")
+                }
+                if CmuxSessionSource.isInstalled() {
+                    harnessCell("cmux", glyph: "cmux", providerId: nil,
+                                live: nil, day: cmuxPaneCount, windowLabel: "panes")
+                }
             }
             .task {
                 // The tmux truth (default socket + configured extras),
@@ -83,26 +59,23 @@ struct SessionsCardView: View {
                 tmuxCount = await TmuxSessionCounter.count(
                     socketNames: settings.tmuxSocketNames
                 )
-                runtime = await LLMRuntimeInspector.read()
-                // Amorce la collecte cmux même replié : sa cellule du haut lit
-                // le même modèle que la section détaillée.
+                // Starts the cmux collection even when collapsed: its top cell reads the same
+                // model as the detailed section.
                 await sessionsActivity.refresh()
             }
-            .help("Count per tool = sessions that wrote a transcript in the last 24h (one .jsonl file per session/folder). tmux = live tmux sessions · cmux = cmux terminal panes present. Per-backend split (Claude-GLM, Claude-MiniMax…) + local usage: roadmap.")
+            .help("Count per tool = sessions that wrote a transcript in the last 24h (one .jsonl file per session/folder). tmux = live tmux sessions · cmux = cmux terminal panes present.")
 
-            // OpenCode : sessions RÉELLEMENT ouvertes (fichier de liveness + PID
-            // vérifié) et historique local, backend observé compris. Rien n'est
-            // déduit : une session sans processus reste « récente », jamais
-            // « fermée » (plan Cortex modulaire, règle d'honnêteté).
+            // OpenCode: sessions actually open (liveness file and verified PID) and local
+            // history, including the observed backend. Nothing is inferred: a session
+            // without a process stays "recent", never "closed".
             if showsOpenCodeSessions {
                 Divider().overlay(theme.glassBorder)
                 openCodeSection
                     .task { await activityRefreshLoop() }
             }
 
-            // Command Code & cmux : mêmes états, même cadence, même honnêteté que
-            // la section OpenCode — une source absente le dit, elle ne compte
-            // jamais zéro par défaut.
+            // Command Code and cmux: same states, cadence and honesty as the OpenCode
+            // section. A missing source says so and never counts as zero.
             if showsCommandCodeSessions {
                 Divider().overlay(theme.glassBorder)
                 activitySection(
@@ -125,39 +98,6 @@ struct SessionsCardView: View {
                 .task { await activityRefreshLoop() }
             }
 
-            if isExpanded, let runtime {
-                Divider().overlay(theme.glassBorder)
-                HStack(spacing: 12) {
-                    runtimeMetric("missions", value: runtime.activeMissions, icon: "flag.checkered")
-                    runtimeMetric("hooks", value: runtime.configuredHooks, icon: "point.topleft.down.to.point.bottomright.curvepath")
-                    runtimeMetric("skills", value: runtime.sharedSkills, icon: "books.vertical")
-                    Spacer(minLength: 0)
-                    Text("Shared SSOT")
-                        .font(theme.font(size: 8, weight: .medium))
-                        .foregroundStyle(theme.textTertiary)
-                }
-                .help("Active missions: agentctl · hooks: ~/.claude/settings.json · skills: ~/.claude/skills. Cortex reads these authorities without duplicating their state.")
-            }
-
-            if isExpanded, let runtime, !runtime.missions.isEmpty {
-                Divider().overlay(theme.glassBorder)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Text("Missions (plan de contrôle)")
-                            .font(theme.font(size: 9, weight: .semibold))
-                            .foregroundStyle(theme.textSecondary)
-                        Spacer(minLength: 0)
-                        Text("étapes prouvées")
-                            .font(theme.font(size: 8, weight: .medium))
-                            .foregroundStyle(theme.textTertiary)
-                    }
-                    ForEach(runtime.missions.prefix(3)) { mission in
-                        missionRow(mission)
-                    }
-                }
-                .help("Projection read-only de ~/.yoyaku/brain/brain.db (missiond). Seules les étapes que la plane ou un reçu peuvent prouver sont affichées — une mission sans bail, sans session liée et sans reçu reste « enregistrée », jamais « en cours ».")
-            }
-
             if isExpanded, !sessionMonitor.recentNotableEvents.isEmpty {
                 Divider().overlay(theme.glassBorder)
                 ForEach(Array(sessionMonitor.recentNotableEvents.prefix(6).enumerated()), id: \.offset) { _, event in
@@ -178,66 +118,16 @@ struct SessionsCardView: View {
 
     // MARK: - Cells
 
-    /// One mission as the control plane proves it: worktree, objective, then the
-    /// chain of steps actually evidenced. No state is inferred beyond the plane.
-    /// The trailing figure is the audit-V2 §7 awareness: a duration + an honest
-    /// state, never a "stuck" verdict (an absence of output is not proof).
-    private func missionRow(_ mission: MissionProgress) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "flag.checkered")
-                .font(theme.font(size: 8, weight: .semibold))
-                .foregroundStyle(theme.textTertiary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(mission.worktreeName ?? mission.missionId)
-                    .font(theme.font(size: 9, weight: .medium))
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(1)
-                Text(missionStepChain(mission))
-                    .font(theme.font(size: 8, weight: .medium))
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if let awareness = mission.awareness {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(awareness.state.label)
-                        .font(theme.font(size: 8, weight: .semibold))
-                        .foregroundStyle(awarenessColor(awareness.state))
-                        .lineLimit(1)
-                    if let since = awareness.sinceLaunch {
-                        Text(MissionAwareness.duration(since))
-                            .font(theme.font(size: 8, weight: .medium))
-                            .foregroundStyle(theme.textTertiary)
-                            .monospacedDigit()
-                    }
-                }
-                .help(awareness.detail)
-            } else if let receiptAt = mission.receiptAt {
-                Text(receiptAt, style: .relative)
-                    .font(theme.font(size: 8, weight: .medium))
-                    .foregroundStyle(theme.textTertiary)
-            }
-        }
-    }
-
-    /// Colour carries the *confidence* of the state, not a verdict: a suspicion
-    /// is amber (look, do not act), a proven wait is neutral, a terminal state is
-    /// dim. Nothing renders red, because Cortex never claims a mission failed.
-    private func awarenessColor(_ state: MissionRuntimeState) -> Color {
-        switch state {
-        case .stalledSuspect: theme.statusColor(for: .warning)
-        case .running: theme.textSecondary
-        case .registered, .processStarted, .waitingCapacity, .terminal:
-            theme.textTertiary
-        }
-    }
-
-    private func missionStepChain(_ mission: MissionProgress) -> String {
-        var parts = mission.steps.map(\.label)
-        if let harness = mission.harness, !harness.isEmpty {
-            parts.append(harness)
-        }
-        return parts.joined(separator: " → ")
+    /// Claude first, then the tools that were used in the last 24 hours.
+    private var transcriptCells: [(id: String, name: String, glyph: String, count: Int?)] {
+        let counts = tracker.counts24h
+        let cells: [(id: String, name: String, glyph: String, count: Int?)] = [
+            ("claude", "Claude", "◆", counts?.claude),
+            ("codex", "Codex", "◎", counts?.codex),
+            ("kimi", "Kimi", "K", counts?.kimi),
+            ("qwen", "Qwen", "Q", counts?.qwen),
+        ]
+        return cells.filter { $0.id == "claude" || ($0.count ?? 0) > 0 }
     }
 
     private func harnessCell(
@@ -270,35 +160,39 @@ struct SessionsCardView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - OpenCode (sessions réelles)
+    // MARK: - OpenCode (real sessions)
 
-    /// Le module sessions et l'outil OpenCode sont-ils affichables ? « Masquer »
-    /// gagne toujours ; « automatique » ne cache pas une section qui a des
-    /// chiffres à montrer.
+    /// A section the user chose to show always appears. Otherwise it appears only
+    /// when its tool exists on this Mac, so nobody reads errors about a tool they
+    /// do not use.
+    private func showsSection(moduleId: String, toolId: String) -> Bool {
+        switch settings.moduleVisibility(id: moduleId, fallback: .automatic) {
+        case .hidden: false
+        case .visible: true
+        case .automatic: sessionsActivity.detectedToolIds.contains(toolId)
+        }
+    }
+
     private var showsOpenCodeSessions: Bool {
-        guard settings.moduleVisibility(.sessions) != .hidden else { return false }
-        return settings.moduleVisibility(id: "opencode-go", fallback: .automatic) != .hidden
+        showsSection(moduleId: "opencode-go", toolId: "opencode-go")
     }
 
     private var showsCommandCodeSessions: Bool {
-        guard settings.moduleVisibility(.sessions) != .hidden else { return false }
-        return settings.moduleVisibility(id: "commandcode", fallback: .automatic) != .hidden
+        showsSection(moduleId: "commandcode", toolId: "commandcode")
     }
 
     private var showsCmuxSessions: Bool {
-        guard settings.moduleVisibility(.sessions) != .hidden else { return false }
-        return settings.moduleVisibility(id: "cmux", fallback: .automatic) != .hidden
+        CmuxSessionSource.isInstalled() && showsSection(moduleId: "cmux", toolId: "cmux")
     }
 
-    /// Panes terminaux cmux présents (ouverts ou en travail), lus par la source
-    /// de sessions — la cellule du haut et la section partagent ce chiffre.
-    /// nil quand la source a échoué : la cellule lit alors « — », jamais un
-    /// faux zéro (le modèle sait que la lecture a échoué).
+    /// cmux terminal panes present (open or working), read by the session source; the
+    /// top cell and the section share this number. nil when the source failed: the
+    /// cell then shows "—", never a false zero.
     private var cmuxPaneCount: Int? {
         SessionsCounterPresentation.count(sessionsActivity, toolId: "cmux")
     }
 
-    /// Cadence partagée des sources d'activité : 30 s, jamais bloquante.
+    /// Shared cadence of the activity sources: 30 s, never blocking.
     private func activityRefreshLoop() async {
         await sessionsActivity.refresh()
         while !Task.isCancelled {
@@ -307,9 +201,9 @@ struct SessionsCardView: View {
         }
     }
 
-    /// Section compacte par source d'activité (Command Code, cmux) : mêmes états
-    /// (ouvert / en travail / récent) et même règle d'honnêteté que la section
-    /// OpenCode — la ligne d'échec reste visible, jamais un faux zéro.
+    /// Compact section per activity source (Command Code, cmux): same states (open,
+    /// working, recent) and same honesty rule as the OpenCode section. The failure
+    /// line stays visible, never a false zero.
     @ViewBuilder
     private func activitySection(toolId: String, label: String, icon: String, help: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -425,21 +319,6 @@ struct SessionsCardView: View {
 
     // MARK: - Timeline
 
-    private func runtimeMetric(_ label: String, value: Int?, icon: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon)
-                .font(theme.font(size: 8))
-            Text(value.map(String.init) ?? "—")
-                .font(theme.font(size: 9, weight: .semibold))
-                .monospacedDigit()
-            Text(label)
-                .font(theme.font(size: 8))
-        }
-        .foregroundStyle(theme.textTertiary)
-    }
-
-    // MARK: - Timeline
-
     @ViewBuilder
     private func timelineRow(_ event: SessionEvent) -> some View {
         let presentation: (label: String, icon: String) = switch event.eventName {
@@ -469,10 +348,9 @@ struct SessionsCardView: View {
 
 /// Honest rendering of the session counters. The model already distinguishes a
 /// source that FAILED to read from one that read fine and returned nothing
-/// (`SessionsActivityModel.failure(for:)`, its own doc: « une source en échec
-/// reste visible : jamais un faux zéro »); the headline must honour that — a
-/// failed (or not-yet-collected) source reads "—", never a fabricated all-zero.
-/// A source that read fine keeps its real count, including a legitimate 0.
+/// (`SessionsActivityModel.failure(for:)`); the headline honours that: a failed
+/// (or not-yet-collected) source reads "—", never a fabricated all-zero. A source
+/// that read fine keeps its real count, including a legitimate 0.
 @MainActor
 enum SessionsCounterPresentation {
 

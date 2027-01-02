@@ -5,7 +5,7 @@
 # Usage: ./scripts/create-icns.sh <source-png> <output-icns>
 #
 # Example:
-#   ./scripts/create-icns.sh Sources/Media.xcassets/AppIcon.appiconset/Cortex.png AppIcon.icns
+#   ./scripts/create-icns.sh Sources/App/Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png AppIcon.icns
 #
 
 set -e

@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import Cortex
+@testable import Comux
 
 @Suite("Secret clipboard") @MainActor
 struct SecretClipboardTests {

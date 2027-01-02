@@ -5,6 +5,16 @@ import Foundation
 @Suite
 struct BinaryLocatorTests {
 
+    @Test func launchdPathFindsKegOnlyNodeWithoutChangingExplicitPrecedence() {
+        let arm = "/opt/homebrew/opt/node@22/bin"
+        let intel = "/usr/local/opt/node@22/bin"
+        let path = BinaryLocator.appendingNodeRuntimePaths(to: "/fixture/bin:/usr/bin", directoryExists: { $0 == arm })
+        #expect(path == "/fixture/bin:/usr/bin:" + arm)
+        #expect(BinaryLocator.appendingNodeRuntimePaths(to: path, directoryExists: { $0 == arm }) == path)
+        #expect(BinaryLocator.commonPaths.contains(arm))
+        #expect(BinaryLocator.commonPaths.contains(intel))
+    }
+
     @Test
     func `which finds system binary`() {
         let path = BinaryLocator.which("ls")

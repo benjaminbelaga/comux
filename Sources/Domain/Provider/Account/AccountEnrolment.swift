@@ -1,8 +1,8 @@
 import Foundation
 
-/// Why auth is needed for a profile. Surfaced verbatim by adapters; rendered by
-/// the enrolment sheet's `.authRequired` row to pick a message ("Vous n'avez
-/// jamais authentifié ce profil" vs "jeton expiré, reconnectez-vous").
+/// Why auth is needed for a profile. Surfaced verbatim by adapters; the enrolment
+/// sheet's `.authRequired` row uses it to pick a message ("never signed in with
+/// this profile" or "token expired, reconnect").
 public enum AuthReason: String, Sendable, Equatable, Codable {
     /// First enrolment for this profile — no credentials on disk yet.
     case neverAuthenticated
@@ -10,25 +10,24 @@ public enum AuthReason: String, Sendable, Equatable, Codable {
     case refreshTokenExpired
     /// The provider returned 401/revoked — credentials are gone server-side.
     case credentialsRevoked
-    /// The user pressed "Reconnecter" — every prior cause collapses here.
+    /// The user pressed "Reconnect" — every prior cause collapses here.
     case explicitReconnect
 }
 
-/// Granular signal emitted while a login subprocess is running. The sheet maps
-/// each stage to a chip ("Lancement du terminal", "En attente du navigateur",
-/// "Lecture de l'identité"). The list is intentionally short; finer-grained
-/// states belong on the adapter, not the domain.
+/// Signal emitted while a login subprocess is running. The sheet maps each stage
+/// to a chip ("Opening terminal", "Waiting for browser", "Reading identity"). The
+/// list is intentionally short; finer states belong on the adapter.
 public enum LoginStage: String, Sendable, Equatable, Codable {
     case launching
     case waitingForUser
     case pollingIdentity
 }
 
-/// Typed failures surfaced by the enrolment pipeline. The sheet renders by
-/// `case` and reads `isRecoverable` to decide whether to show "Réessayer".
+/// Typed failures surfaced by the enrolment pipeline. The sheet renders by `case`
+/// and reads `isRecoverable` to decide whether to offer "Retry".
 ///
-/// The `Equatable` implementation is structural (no payload capture of `String`
-/// truncation surprises); cases that carry `String` use the raw value verbatim.
+/// The `Equatable` implementation is structural; cases that carry a `String` use
+/// the raw value verbatim.
 public enum EnrolmentError: Error, Sendable, Equatable {
     case dependencyMissing(tool: String)
     case loginFailed(exitCode: Int32, stderrTail: String)
@@ -92,7 +91,7 @@ public enum EnrolmentState: Sendable, Equatable {
 
 /// Which operations an adapter can perform. Drives the catalogue UI: a button
 /// only appears when the underlying capability is supported (e.g. `+ Ajouter`
-/// hides if `.add` is missing; "Reconnecter" hides if `.reconnect` is missing).
+/// hides if `.add` is missing; "Reconnect" hides if `.reconnect` is missing).
 ///
 /// Bits chosen so any future capability slots in at a high bit; the union
 /// `allAdapters` constant (in test) saturates to `(1<<7) - 1`.
@@ -110,9 +109,7 @@ public struct AccountCapabilities: OptionSet, Sendable {
 }
 
 /// Per-tool-family adapter contract. Implementations live in `Infrastructure/`
-/// (ClaudeAccountAdapter, CodexAccountAdapter). RouterRegistrar is a thin
-/// helper, not an adapter — `.router` mode delegates through the existing
-/// `LLMRouterSnapshotClient` rather than driving a subprocess itself.
+/// (ClaudeAccountAdapter, CodexAccountAdapter).
 public protocol AccountAdapter: Sendable {
     /// Stable identifier this adapter serves (`"claude"`, `"codex"`, …).
     var providerId: String { get }
@@ -126,26 +123,23 @@ public protocol AccountAdapter: Sendable {
     /// `enrol`, but the descriptor is fixed and discovery is skipped.
     func reconnect(account: AccountDescriptor) -> AsyncStream<EnrolmentState>
     /// One-shot identity probe, no state emitted. Used by Refresh/Reconnect
-    /// to confirm the tool is logged in before talking to the router.
+    /// to confirm the tool is logged in before registering it.
     func verifyIdentity(profile: ProfileReference) async throws -> VerifiedIdentity?
 }
 
 /// What the user wants when kicking off enrolment. Encodes the descriptor
 /// (resolved profile + label), the optional identity expectation (for
 /// mismatch detection at `.identityConfirmed`), and the target source
-/// (router vs autonomous).
+/// (which component registers it).
 public struct EnrolmentIntent: Sendable, Equatable {
     public let descriptor: AccountDescriptor
     public let expectedIdentityEmail: String?
-    public let targetSource: AccountSource
 
     public init(
         descriptor: AccountDescriptor,
-        expectedIdentityEmail: String? = nil,
-        targetSource: AccountSource
+        expectedIdentityEmail: String? = nil
     ) {
         self.descriptor = descriptor
         self.expectedIdentityEmail = expectedIdentityEmail
-        self.targetSource = targetSource
     }
 }

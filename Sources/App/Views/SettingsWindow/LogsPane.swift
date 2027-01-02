@@ -9,12 +9,12 @@ struct LogsPane: View {
     var body: some View {
         SettingsPane(
             title: "Logs",
-            subtitle: "~/Library/Logs/Cortex/Cortex.log · rotates at 5 MB"
+            subtitle: "~/Library/Logs/Comux/Comux.log · rotates at 5 MB"
         ) {
             SettingsCard {
                 SettingsRow(
                     title: "Application Log",
-                    subtitle: "Opens Cortex.log in TextEdit. Attach it when reporting issues."
+                    subtitle: "Opens Comux.log in TextEdit. Attach it when reporting issues."
                 ) {
                     Button {
                         FileLogger.shared.openCurrentLogFile()

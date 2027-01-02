@@ -1,9 +1,8 @@
 import Foundation
 
-/// A model family the user prefers to run on a subscription (Ben 2026-09-23:
-/// "je vais choisir DeepSeek, avec le petit logo à gauche"). Families, not
-/// exact model ids: the served model behind an alias is unknown (bible §6),
-/// so this is a display preference and never a routing guarantee.
+/// A model family the user prefers to run on a subscription. Families, not exact
+/// model ids: the model served behind an alias is unknown, so this is a display
+/// preference and never a routing guarantee.
 public enum ModelFamily: String, CaseIterable, Sendable, Hashable, Identifiable {
     case deepseek, qwen, glm, kimi, minimax, mimo, claude, gpt
 
@@ -34,10 +33,10 @@ public enum ModelFamily: String, CaseIterable, Sendable, Hashable, Identifiable 
     }
 
     /// Family of a catalog provider family (`providers.yaml` `family:` key),
-    /// e.g. "zai" → .glm, "moonshot" → .kimi. Returns nil for families Cortex
+    /// e.g. "zai" → .glm, "moonshot" → .kimi. Returns nil for families Comux
     /// has no logo/preference for (anthropic, openai, local, bedrock, …).
-    /// This is the router-driven path: new families arrive via the Contract B
-    /// snapshot, not via a Cortex release.
+    /// New families arrive through the catalog
+    /// snapshot, not via a Comux release.
     public init?(catalogFamily: String) {
         switch catalogFamily.lowercased() {
         case "deepseek": self = .deepseek
@@ -58,9 +57,8 @@ public enum ModelFamily: String, CaseIterable, Sendable, Hashable, Identifiable 
         return allCases.filter { set.contains($0.rawValue) }
     }
 
-    /// Families offered for a provider, resolved from the router's catalog
-    /// families first (live), falling back to the static set when the router
-    /// has not reported any (offline / older snapshot). Deduped, catalog order.
+    /// Families offered for a provider from catalogue names, falling back to
+    /// the static set. Deduped, catalogue order.
     public static func offered(catalogFamilies: [String]) -> [ModelFamily] {
         let resolved = catalogFamilies.compactMap(ModelFamily.init(catalogFamily:))
         let unique = resolved.reduce(into: [ModelFamily]()) { acc, f in

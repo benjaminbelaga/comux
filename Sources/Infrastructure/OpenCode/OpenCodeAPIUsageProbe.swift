@@ -65,8 +65,8 @@ public struct OpenCodeAPIUsageProbe: UsageProbe, @unchecked Sendable {
             throw ProbeError.authenticationRequired
         }
 
-        // Multi-account pool (failover SSOT): one quota section per account,
-        // grouped like Oh My Pi upstream accounts. A dead account is skipped
+        // Several keys: one quota section per key,
+        // grouped like Oh My Pi upstream accounts. A dead one is skipped
         // (logged); all-dead throws like the single-key path.
         let grouped = pool.count > 1
         var quotas: [UsageQuota] = []

@@ -48,23 +48,16 @@ public final class QuotaMonitor {
     /// tests; the app injects a real provider via the convenience init.
     private let powerStateProvider: (any PowerStateProvider)?
 
-    /// Fabrique pilotée par le catalogue (`ProviderComposition.makeProvider`).
-    /// Injectée pour que l'activation d'un module optionnel puisse l'instancier
-    /// à la demande, sans que la couche Domain ne connaisse la composition.
+    /// Catalogue-driven factory (`ProviderComposition.makeProvider`). Injected so
+    /// that activating an optional module can instantiate it on demand without the
+    /// Domain layer knowing about composition.
     private let providerFactory: ProviderFactory?
 
-    /// Fabrique d'un provider à partir de son id de catalogue.
+    /// Builds a provider from its catalogue id.
     public typealias ProviderFactory = @MainActor (String) -> (any AIProvider)?
-
-    /// Optional Contract A exporter (v7.2): writes the credential-free roster
-    /// llm-router reads back, after each completed overview refresh.
-    private let cortexExporter: (any CortexAccountsExporting)?
 
     /// Previous status for change detection
     private var previousStatuses: [String: QuotaStatus] = [:]
-    /// Last observed router time-tariff state per router-backed provider, so
-    /// peak/discount transitions alert once and never re-fire every refresh.
-    private var previousTimeStates: [String: String] = [:]
 
     /// Current monitoring task
     private var monitoringTask: Task<Void, Never>?
@@ -96,15 +89,13 @@ public final class QuotaMonitor {
         alerter: (any QuotaAlerter)? = nil,
         clock: any Clock,
         powerStateProvider: (any PowerStateProvider)? = nil,
-        providerFactory: ProviderFactory? = nil,
-        cortexExporter: (any CortexAccountsExporting)? = nil
+        providerFactory: ProviderFactory? = nil
     ) {
         self.providers = providers
         self.alerter = alerter
         self.clock = clock
         self.powerStateProvider = powerStateProvider
         self.providerFactory = providerFactory
-        self.cortexExporter = cortexExporter
         selectFirstEnabledIfNeeded()
     }
 
@@ -121,11 +112,6 @@ public final class QuotaMonitor {
                 }
             }
         }
-        // Contract A (v7.2): also publish the roster from the background loop,
-        // not only when the overview is open — llm-router must have Ben's full
-        // account picture even while the popover is closed (else it falls back
-        // to the native single/dual-account probes).
-        cortexExporter?.exportAfterRefresh(providers: providers.all)
     }
 
     /// Refreshes the overview's complete data set. Multi-account providers
@@ -175,9 +161,6 @@ public final class QuotaMonitor {
                 }
             }
         }
-        // Contract A (v7.2): publish the credential-free roster once the cycle
-        // has settled, so llm-router reads the freshest windows.
-        cortexExporter?.exportAfterRefresh(providers: providers.all)
     }
 
     /// Refreshes a single provider.
@@ -226,20 +209,6 @@ public final class QuotaMonitor {
                 previousStatus: previousStatus,
                 currentStatus: newStatus
             )
-        }
-
-        // Router time-tariff transitions (peak/discount, bible §15). Only
-        // router-backed providers report one; alert once per real flip, never
-        // on the first observation (previous == nil).
-        if let reporting = provider as? RouterTimeStateReporting,
-           let timeState = reporting.routerTimeState {
-            let previous = previousTimeStates[provider.id]
-            previousTimeStates[provider.id] = timeState.state
-            if let previous, previous != timeState.state, let alerter {
-                await alerter.alertTimeState(
-                    providerId: provider.id, previous: previous, current: timeState
-                )
-            }
         }
     }
 
@@ -329,16 +298,14 @@ public final class QuotaMonitor {
         providers.remove(id: id)
     }
 
-    /// Active le SUIVI d'un module et le rend visible immédiatement.
+    /// Follows a module and makes it visible at once.
     ///
-    /// Si l'id n'a pas d'instance (module optionnel jamais instancié au
-    /// lancement), la fabrique du catalogue le construit, la clé de suivi est
-    /// persistée par le provider lui-même, puis une collecte part. Idempotent :
-    /// une seule instance par id, jamais deux collecteurs.
+    /// When the id has no instance (optional module never built at launch), the
+    /// catalogue factory builds it, the provider persists its follow key, then a
+    /// collection starts. Idempotent: one instance per id, never two collectors.
     ///
-    /// Retourne `false` quand aucune instance n'a pu être obtenue (id inconnu du
-    /// catalogue ou fabrique absente) — l'appelant doit alors le dire à
-    /// l'utilisateur plutôt que d'échouer en silence.
+    /// Returns `false` when no instance could be obtained (unknown id or no factory);
+    /// the caller must then tell the user rather than fail silently.
     @discardableResult
     public func follow(providerId: String) -> Bool {
         if let existing = providers.provider(id: providerId) {
@@ -355,29 +322,25 @@ public final class QuotaMonitor {
         return true
     }
 
-    /// Arrête la collecte SANS retirer l'instance : la ligne et son dernier
-    /// relevé restent visibles (rétention), les alertes cessent — un provider
-    /// désactivé n'est plus parcouru par `refreshAll`.
+    /// Stops collection WITHOUT removing the instance: the row and its last reading
+    /// stay visible, alerts stop, and `refreshAll` skips a disabled provider.
     public func unfollow(providerId: String) {
         guard let provider = providers.provider(id: providerId) else { return }
         provider.isEnabled = false
         selectFirstEnabledIfNeeded()
     }
 
-    /// Remplace l'instance d'un id (changement de source routeur ↔ natif) :
-    /// l'ancienne quitte le repository avant que la nouvelle n'entre, donc une
-    /// seule instance collecte à tout instant. L'état d'alerte de l'id est remis
-    /// à zéro pour que la comparaison ne traverse jamais deux sources.
+    /// Replaces the instance of an id with a new one: the old one leaves the
+    /// repository before the new one enters, so only one instance collects at any
+    /// time. The id's alert state is reset so no comparison spans two instances.
     ///
-    /// Les rafraîchissements sont des appels `await` bornés (aucune tâche
-    /// détachée par provider) : une instance retirée peut au pire écrire un
-    /// dernier snapshot dans sa propre copie, jamais dans la nouvelle.
+    /// Refreshes are bounded `await` calls (no detached task per provider): a removed
+    /// instance can at worst write a last snapshot into its own copy.
     @discardableResult
     public func replaceProvider(_ provider: any AIProvider) -> Bool {
         let id = provider.id
         removeProvider(id: id)
         previousStatuses.removeValue(forKey: id)
-        previousTimeStates.removeValue(forKey: id)
         provider.isEnabled = true
         addProvider(provider)
         Task { await self.refresh(providerId: id, kind: .interactive) }
@@ -790,11 +753,6 @@ public final class QuotaMonitor {
                             await self.refreshSelected(kind: .background)
                         }
                     }
-                    // Contract A (v7.2): publish the full roster every background
-                    // tick (freshest-known windows for all providers), so
-                    // llm-router has Ben's complete account picture even when the
-                    // popover is closed — not just after an overview refresh.
-                    self.cortexExporter?.exportAfterRefresh(providers: self.providers.all)
                     continuation.yield(.refreshed)
 
                     // Compute the sleep each tick: the requested interval clamped

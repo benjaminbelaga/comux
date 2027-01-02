@@ -1,14 +1,13 @@
-# Gitleaks configuration for Cortex (public repository).
+# Gitleaks configuration for Comux (public repository).
 #
-# Used by scripts/secret-scan.sh, which runs from scripts/publish-to-cortex.sh
-# (before the push to the public `main`), from the pre-push hook installed by
-# scripts/install-git-hooks.sh, and from the `secret-scan` job in tests.yml.
+# Used by scripts/secret-scan.sh, which runs from the pre-push hook installed by
+# scripts/install-git-hooks.sh and from scripts/release.sh.
 #
 # Everything the default gitleaks ruleset flags is a finding unless listed
 # here. Keep this allowlist to literal test fixtures: never allowlist a path
 # under Sources/, never allowlist by rule alone.
 
-title = "Cortex secret scan"
+title = "Comux secret scan"
 
 [extend]
 useDefault = true
@@ -23,9 +22,9 @@ regexes = [
   '''login_aliyunid_ticket=abc[0-9]*''',
 ]
 
-# scripts/verify-api-key.sh only compares a file's first/last line against the
-# literal PEM header/footer strings. It never contains key material. Scoped to
-# the `private-key` rule so any other rule still fires on that file.
+# A removed script, still in the history, compared a file's first line with the
+# literal PEM header. It never held key material. Scoped to the `private-key`
+# rule and that one path.
 [[rules]]
 id = "private-key"
 [rules.allowlist]

@@ -29,7 +29,7 @@ struct AboutPane: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
                 VStack(spacing: 4) {
-                    Text("Cortex")
+                    Text("Comux")
                         .font(.system(size: 20, weight: .bold, design: theme.fontDesign))
                         .foregroundStyle(theme.textPrimary)
 
@@ -53,7 +53,7 @@ struct AboutPane: View {
                         .lineLimit(1)
                 }
 
-                Link(destination: URL(string: "https://github.com/benjaminbelaga/Cortex")!) {
+                Link(destination: URL(string: "https://github.com/benjaminbelaga/Comux")!) {
                     HStack(spacing: 6) {
                         Image(systemName: "link")
                             .font(.system(size: 11, weight: .semibold))

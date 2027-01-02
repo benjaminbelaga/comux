@@ -15,7 +15,7 @@ struct GeneralPane: View {
             SettingsCard {
                 SettingsRow(
                     title: "Launch at Login",
-                    subtitle: "Start Cortex automatically when you sign in to your Mac."
+                    subtitle: "Start Comux automatically when you sign in to your Mac."
                 ) {
                     SettingsSwitch(isOn: $settings.launchAtLogin)
                 }

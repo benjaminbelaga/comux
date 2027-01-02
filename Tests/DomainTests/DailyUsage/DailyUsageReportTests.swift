@@ -73,12 +73,12 @@ struct DailyUsageReportTests {
 
     @Test func `formatted token delta shows millions`() {
         let report = makeReport(todayTokens: 19_498_439, prevTokens: 59_706_443)
-        #expect(report.formattedTokenDelta == "-40.2M")
+        #expect(report.formattedTokenDelta == "-40.21M")
     }
 
     @Test func `formatted token delta shows positive sign`() {
         let report = makeReport(todayTokens: 50_000_000, prevTokens: 10_000_000)
-        #expect(report.formattedTokenDelta == "+40.0M")
+        #expect(report.formattedTokenDelta == "+40.00M")
     }
 
     @Test func `token change percent calculated correctly`() {
@@ -184,6 +184,6 @@ struct DailyUsageReportTests {
 
     @Test func `formatted cache token delta shows millions`() {
         let report = makeCacheReport(todayHitRate: 0.5, prevHitRate: 0.5, todayCacheTokens: 37_000_000, prevCacheTokens: 20_000_000)
-        #expect(report.formattedCacheTokenDelta == "+17.0M")
+        #expect(report.formattedCacheTokenDelta == "+17.00M")
     }
 }

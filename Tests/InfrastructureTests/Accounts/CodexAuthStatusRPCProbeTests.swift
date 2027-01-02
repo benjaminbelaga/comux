@@ -5,7 +5,7 @@ import Domain
 
 /// C4-5 tests: the `account/read` reply parser and request shape. The parser
 /// is the part whose input we do not control (Codex's schema lives outside
-/// Cortex), so it is tested against every shape variant we know of — camelCase,
+/// Comux), so it is tested against every shape variant we know of — camelCase,
 /// snake_case, nested `account` wrapper, error envelope, empty result — and
 /// every failure must yield "not authed" (nil), never a fabricated identity.
 @Suite("CodexAuthStatusRPCProbe")
@@ -36,17 +36,17 @@ struct CodexAuthStatusRPCProbeTests {
 
     @Test("Flat camelCase account with email + plan")
     func parseFlatCamelCase() throws {
-        let json = #"{"jsonrpc":"2.0","id":1,"result":{"email":"p@y.fr","planType":"plus","accountId":"acct_1"}}"#
+        let json = #"{"jsonrpc":"2.0","id":1,"result":{"email":"p@example.com","planType":"plus","accountId":"acct_1"}}"#
         let status = try #require(CodexAuthStatusRPCProbe.parse(Data(json.utf8)))
         #expect(status.loggedIn)
-        #expect(status.email == "p@y.fr")
+        #expect(status.email == "p@example.com")
         #expect(status.planType == "plus")
         #expect(status.accountId == "acct_1")
     }
 
     @Test("snake_case plan_type + account_id spellings accepted")
     func parseSnakeCase() throws {
-        let json = #"{"jsonrpc":"2.0","id":1,"result":{"email":"p@y.fr","plan_type":"metered_api","account_id":"a2"}}"#
+        let json = #"{"jsonrpc":"2.0","id":1,"result":{"email":"p@example.com","plan_type":"metered_api","account_id":"a2"}}"#
         let status = try #require(CodexAuthStatusRPCProbe.parse(Data(json.utf8)))
         #expect(status.loggedIn)
         #expect(status.planType == "metered_api")
@@ -55,10 +55,10 @@ struct CodexAuthStatusRPCProbeTests {
 
     @Test("Nested {\"account\": {...}} wrapper accepted")
     func parseNestedWrapper() throws {
-        let json = #"{"jsonrpc":"2.0","id":1,"result":{"account":{"email":"n@y.fr","plan":"pro"}}}"#
+        let json = #"{"jsonrpc":"2.0","id":1,"result":{"account":{"email":"n@example.com","plan":"pro"}}}"#
         let status = try #require(CodexAuthStatusRPCProbe.parse(Data(json.utf8)))
         #expect(status.loggedIn)
-        #expect(status.email == "n@y.fr")
+        #expect(status.email == "n@example.com")
         #expect(status.planType == "pro")
     }
 

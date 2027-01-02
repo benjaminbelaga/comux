@@ -25,12 +25,10 @@ public final class AccountUsageProvider: MultiAccountProvider {
     /// disables watching (tests, single-account providers).
     @ObservationIgnored private let settingsFileURL: URL?
     @ObservationIgnored private var settingsWatcher: DispatchSourceFileSystemObject?
-    /// Accounts to collect for this provider. Empty while the provider is
-    /// disabled: "Remove from Cortex" must make the row disappear, and a
-    /// synthetic `defaultConfig` (e.g. qwen's "Token Plan") must never
-    /// resurrect it — without this guard the row came back on the very next
-    /// refresh (Ben 2026-09-26: "ça ne le remove pas"). Enrolled accounts still
-    /// keep their last reading while enabled-but-unfollowed via `unfollow`.
+    /// Accounts to collect for this provider. Empty while the provider is disabled:
+    /// "Remove from Comux" must make the row disappear, and a synthetic
+    /// `defaultConfig` (e.g. qwen's "Token Plan") must never resurrect it. Enrolled
+    /// accounts still keep their last reading while enabled but unfollowed.
     private var configs: [ProviderAccountConfig] {
         guard isEnabled else { return [] }
         let stored = settings.accounts(forProvider: id)

@@ -6,9 +6,9 @@ struct APIKeyPasteParserTests {
     private let k2 = "oc_sBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2"
 
     @Test func parsesLabelledPairs() {
-        let entries = APIKeyPasteParser.parse("Workspace objects\n\(k1)\n\nWorkspace interwave\n\(k2)\n")
-        #expect(entries == [.init(label: "Objects", key: k1, providerHint: "opencode-go"),
-                           .init(label: "Interwave", key: k2, providerHint: "opencode-go")])
+        let entries = APIKeyPasteParser.parse("Workspace studio\n\(k1)\n\nWorkspace acme\n\(k2)\n")
+        #expect(entries == [.init(label: "Studio", key: k1, providerHint: "opencode-go"),
+                           .init(label: "Acme", key: k2, providerHint: "opencode-go")])
     }
 
     @Test func loneKeyUsesFallbackLabel() {
@@ -20,10 +20,10 @@ struct APIKeyPasteParserTests {
     }
 
     @Test func proseAndMaskedKeysAreNotKeys() {
-        #expect(APIKeyPasteParser.parse("Je colle ma clé ici\noc_s****masked****************").isEmpty)
+        #expect(APIKeyPasteParser.parse("Here is my key\noc_s****masked****************").isEmpty)
     }
 
-    // The RTF Ben pasted on 2026-09-25 (labels, blank lines, trailing spaces).
+    // A pasted RTF block (labels, blank lines, trailing spaces).
     // Synthetic fixture only — never a real key (gitleaks gate, rules fixture).
     private let ollamaKey = "00000000000000000000000000000000.abcdefghijklmnopqrst"
 
@@ -33,7 +33,7 @@ struct APIKeyPasteParserTests {
     }
 
     @Test func hintsByShape() {
-        let text = "Workspace objects\n\(k1)\n\nOLLAMA 2nd account\n\(ollamaKey)"
+        let text = "Workspace studio\n\(k1)\n\nOLLAMA 2nd account\n\(ollamaKey)"
         let entries = APIKeyPasteParser.parse(text)
         #expect(entries.map(\.providerHint) == ["opencode-go", "ollama"])
         #expect(entries.map(\.key) == [k1, ollamaKey])

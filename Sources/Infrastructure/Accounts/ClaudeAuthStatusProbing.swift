@@ -62,18 +62,16 @@ public struct ClaudeAuthStatusCLIProbe: ClaudeAuthStatusProbing {
     }
 }
 
-/// Terminal-launcher seam for the interactive login flow. The user is in the
-/// driver's seat at this point — the adapter polls the auth status in the
-/// background and decides when to surface `.identityConfirmed`/`.failed`.
+/// Terminal-launcher seam for the interactive login flow. The user drives at this
+/// point: the adapter polls the auth status in the background and decides when to
+/// surface `.identityConfirmed` or `.failed`.
 ///
-/// `Bool` return = whether the terminal was successfully spawned. A `false`
-/// does NOT abort enrolment — it just means the user has to relaunch the
-/// command themselves (the sheet degrades to a "Copié dans le presse-papier"
-/// hint).
+/// The `Bool` return says whether the terminal was spawned. `false` does NOT abort
+/// enrolment: the user has to relaunch the command (the sheet falls back to a
+/// "Copied to clipboard" hint).
 ///
-/// The protocol lives in Infrastructure; the AppKit-backed production
-/// implementation lives in `Sources/App/Accounts/AppleScriptTerminalLoginLauncher.swift`
-/// where the App layer's `TerminalCommandLauncher` (a UIKit concept) is in scope.
+/// The protocol lives in Infrastructure; the AppKit implementation lives in
+/// `Sources/App/Accounts/AppleScriptTerminalLoginLauncher.swift`.
 public protocol TerminalLoginLaunching: Sendable {
     func launchLoginShell(profile: String) async -> Bool
     func launchReconnectShell(profile: String) async -> Bool

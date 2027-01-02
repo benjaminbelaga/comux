@@ -107,7 +107,7 @@ final class StatusItemLabelDriver {
         var isDarkAppearance = false
         /// Active multi-account email (when the selected provider is a
         /// MultiAccountProvider with ≥2 accounts). Surfaced in the tooltip so
-        /// Ben can identify which Claude profile is logged in at a glance —
+        /// the user can identify which Claude profile is logged in at a glance —
         /// the menu-bar glyph itself doesn't carry it (cat + percentage only).
         var accountEmail: String?
         /// Compact suffix of the multi-account email rendered inline in the
@@ -278,7 +278,7 @@ final class StatusItemLabelDriver {
     /// letter of the domain. Examples:
     ///   - "work@example.com"          → "work@e"
     ///   - "personal@example.com"       → "personal@e"
-    ///   - "benjamin.belaga@gmail.com"  → "benjamin.belaga@g"
+    ///   - "jane.doe@example.com"  → "jane.doe@g"
     /// This keeps the badge readable in 9pt without overflowing the menu-bar
     /// width — full emails live in the tooltip + dashboard row.
     private static func compactEmailSuffix(from email: String) -> String? {
@@ -290,18 +290,15 @@ final class StatusItemLabelDriver {
         return "\(local)@\(domainFirst)"
     }
 
-    /// Fleet-availability health for the brain glyph (Ben 2026-08-24: "le
-    /// cerveau est rouge alors que j'ai des modèles dispo"). The glyph must
-    /// answer "do I have a usable model right now?", not "is any single window
-    /// low?" — one exhausted provider must not turn it red while five others
-    /// are full (and a local model is always available as a fallback).
+    /// Availability health for the menu-bar glyph. It answers "do I have a usable
+    /// model right now?", not "is any single window low?": one exhausted provider
+    /// must not turn it red while others are full.
     ///
-    /// So it is the health of the BEST available provider: the maximum, across
-    /// enabled providers, of each provider's own bottleneck (its worst
-    /// trustworthy window). It only slides to amber/red when the WHOLE fleet is
-    /// getting low. Stale readings (old manual Qwen sync, errored provider) are
-    /// excluded; the per-provider "under 10%" detail lives in the overview
-    /// banner + the rows, never squeezed into this one colour.
+    /// It is the health of the BEST available provider: the maximum, across enabled
+    /// providers, of each provider's own bottleneck (its worst trustworthy window).
+    /// It only slides to amber or red when ALL of them are getting low. Stale
+    /// readings (old manual sync, errored provider) are excluded; the per-provider
+    /// "under 10%" detail lives in the overview banner and the rows.
     private var fleetHealthPercent: Double? {
         var best: Double?
         for provider in monitor.enabledProviders {
@@ -465,9 +462,9 @@ final class StatusItemLabelDriver {
             && segments.allSatisfy { $0.percentRemaining != nil }
     }
 
-    /// Continuous green→amber→red tint for the cat's health, interpolated —
-    /// no hard status bands, so the color "glides" as quotas drain (Ben:
-    /// « un chat qui change de couleur subtilement »). nil (no data) = gray.
+    /// Continuous green, amber, red tint for the cat's health, interpolated with no
+    /// hard status bands, so the colour glides as quotas drain.
+    /// nil (no data) is gray.
     static func catTint(for percent: Double?) -> NSColor {
         guard let percent else {
             return NSColor.systemGray
@@ -679,9 +676,8 @@ final class StatusItemLabelDriver {
     // MARK: - Cat Animation
 
     /// Frame interval bounds for the running cat. Like RunCat, the cat's stride
-    /// SPEED reflects machine load: idle → ~5 fps (calm walk), saturated → ~25
-    /// fps (frantic sprint). Ben 2026-08-23: "le petit chat qui court permet de
-    /// juger le pourcentage de charge d'un coup d'œil."
+    /// speed reflects machine load: idle is about 5 fps (calm walk), saturated about
+    /// 25 fps (sprint).
     private static let catIntervalIdle: TimeInterval = 0.2   // ~5 fps
     private static let catIntervalBusy: TimeInterval = 0.04  // ~25 fps
 
@@ -691,7 +687,7 @@ final class StatusItemLabelDriver {
 
     /// Current stride interval derived from the 1-minute load average per core
     /// (`getloadavg`, the same signal RunCat uses). load/core 0 → idle cadence,
-    /// ≥1.0 → busy cadence, linearly interpolated between. No Guardian/probe
+    /// ≥1.0 → busy cadence, linearly interpolated between. No probe
     /// dependency — a single cheap syscall on each frame.
     private func currentCatInterval() -> TimeInterval {
         var loads = [Double](repeating: 0, count: 1)
@@ -702,7 +698,7 @@ final class StatusItemLabelDriver {
             - perCore * (Self.catIntervalIdle - Self.catIntervalBusy)
     }
 
-    /// The Cortex brain glyph is STATIC (Ben 2026-08-24) — the running-cat
+    /// The Comux brain glyph is STATIC — the running-cat
     /// stride animation is retired here (it stays RunCat's job). This lifecycle
     /// now only ever stops the timer, so the menu-bar glyph costs zero ongoing
     /// CPU; the brain still re-tints on health changes via the normal label
@@ -837,17 +833,12 @@ final class StatusItemLabelDriver {
         return providerId
     }
 
-    /// While the dropdown is closed, keep the selected/menu-bar providers plus
-    /// one router-backed provider fresh. The latter updates the shared global
-    /// usage snapshot even when a native provider is selected.
+    /// While the dropdown is closed, keep the selected and menu-bar providers fresh.
     private var backgroundRefreshProviderIds: [String]? {
         let enabledProviderIds = Set(monitor.enabledProviders.map(\.id))
         var candidates = [monitor.selectedProviderId]
         if settings.menuBarPercentageEnabled || settings.menuBarDurationEnabled {
             candidates.append(settings.menuBarPercentageProviderId)
-        }
-        if let routerProvider = monitor.enabledProviders.first(where: { $0 is RouterBackedProvider }) {
-            candidates.append(routerProvider.id)
         }
         var seen = Set<String>()
         return candidates.filter { enabledProviderIds.contains($0) && seen.insert($0).inserted }
@@ -1042,9 +1033,9 @@ enum StatusBarStackedImageRenderer {
 }
 
 /// Renders the dual-window label as **two stacked horizontal progress bars** instead
-/// of two stacked text lines. The bars give Ben a visual "scan in 2 seconds" cue for
+/// of two stacked text lines. The bars give a visual "scan in 2 seconds" cue for
 /// "what I have for the session" vs "what I have for the week" without opening the
-/// dropdown (Phase 7 — the `Ben en deux secondes` ask).
+/// dropdown.
 ///
 /// Constraints:
 /// - Menu-bar item is 22pt tall (`StatusBarStackedImageRenderer.maxHeight`).

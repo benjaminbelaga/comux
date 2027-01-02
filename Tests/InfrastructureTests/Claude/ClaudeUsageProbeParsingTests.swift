@@ -228,7 +228,7 @@ struct ClaudeUsageProbeParsingTests {
     static let newTrustPromptOutput = """
     Accessing workspace:
 
-    /Users/testuser/Library/Application Support/Cortex/Probe
+    /Users/testuser/Library/Application Support/app.comux.Comux/Probe
 
     Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first.
 
@@ -448,7 +448,7 @@ struct ClaudeUsageProbeParsingTests {
     // Real CLI output format with Settings header
     static let realCliOutput = """
     Opus 4.5 · Claude Pro · Some User
-    ~/Projects/Cortex
+    ~/Projects/Comux
 
     Settings: Status  Config  Usage (tab to cycle)
 
@@ -470,7 +470,7 @@ struct ClaudeUsageProbeParsingTests {
     static let realCliOutputWithAnsi = """
     \u{1B}[?25l\u{1B}[?2004h\u{1B}[?25h\u{1B}[?2004l\u{1B}[?2026h
     Opus 4.5 · Claude Pro · Some User
-    ~/Projects/Cortex
+    ~/Projects/Comux
 
     \u{1B}[33mSettings:\u{1B}[0m Status  Config  \u{1B}[7mUsage\u{1B}[0m (tab to cycle)
 
@@ -703,7 +703,7 @@ struct ClaudeUsageProbeParsingTests {
     // Real output from API Usage Billing account showing subscription-only message
     static let apiUsageBillingOutput = """
     Sonnet 4.5 · API Usage Billing · dzienisz
-    ~/Library/Application Support/Cortex/Probe
+    ~/Library/Application Support/app.comux.Comux/Probe
 
     Settings: Status  Config  Usage (tab to cycle)
 
@@ -718,7 +718,7 @@ struct ClaudeUsageProbeParsingTests {
     static let apiUsageBillingWithQuotasOutput = """
     ▐▛███▜▌   Claude Code v2.1.34
     ▝▜█████▛▘  Sonnet 4.5 · API Usage Billing · user@example.com
-    ▘▘ ▝▝    ~/Library/Application Support/Cortex/Probe
+    ▘▘ ▝▝    ~/Library/Application Support/app.comux.Comux/Probe
 
     ❯ /usage
     Settings:  Status   Config   Usage  (←/→ or tab to cycle)
@@ -739,7 +739,7 @@ struct ClaudeUsageProbeParsingTests {
     static let claudeApiWithQuotasOutput = """
     ▐▛███▜▌   Claude Code v2.1.34
     ▝▜█████▛▘  Sonnet 4.5 · Claude API
-    ▘▘ ▝▝    ~/Library/Application Support/Cortex/Probe
+    ▘▘ ▝▝    ~/Library/Application Support/app.comux.Comux/Probe
 
     ❯ /usage
     Settings:  Status   Config   Usage  (←/→ or tab to cycle)
@@ -1189,14 +1189,14 @@ struct ClaudeUsageProbeParsingTests {
 \u{1B}7\u{1B}8\u{1B}[<u\u{1B}[>5u\u{1B}[>4;2m\u{1B}[>0q\u{1B}[>4m\u{1B}[<u\u{1B}[<u\u{1B}[>5u\u{1B}[>4;2m  \u{1B}[<u\u{1B}[>5u\u{1B}[>4;2m 
   ▐▛███▛█ Claude Code v2.1.285
  ▝▜██████▀ Fable 5.1 · Claude Max
-  ▝▝ ▝▝ ~/Library/Application Support/Cortex/Probe
+  ▝▝ ▝▝ ~/Library/Application Support/app.comux.Comux/Probe
  ❯ /usage
  ✽ Kerfuffling… (running SessionStart hooks… 3/16 · 0s)
   ● high · /effort
  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ❯ 
  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents    ▝▝ ▝▝ ~/Library/Application Support/Cortex/Probe
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents    ▝▝ ▝▝ ~/Library/Application Support/app.comux.Comux/Probe
    
  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ● high · /effort ▔
     Settings  Status   Config   Usage   Stats 

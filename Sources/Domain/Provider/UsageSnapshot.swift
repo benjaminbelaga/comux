@@ -23,8 +23,6 @@ public struct UsageSnapshot: Sendable, Equatable {
     /// Cost-based usage data (for Claude API accounts)
     public let costUsage: CostUsage?
 
-    /// Bedrock usage summary (for AWS Bedrock provider)
-    public let bedrockUsage: BedrockUsageSummary?
 
     /// Daily usage report from local session JSONL analysis (e.g., Claude Code)
     public let dailyUsageReport: DailyUsageReport?
@@ -43,7 +41,6 @@ public struct UsageSnapshot: Sendable, Equatable {
         loginMethod: String? = nil,
         accountTier: AccountTier? = nil,
         costUsage: CostUsage? = nil,
-        bedrockUsage: BedrockUsageSummary? = nil,
         dailyUsageReport: DailyUsageReport? = nil,
         extensionMetrics: [ExtensionMetric]? = nil
     ) {
@@ -55,9 +52,31 @@ public struct UsageSnapshot: Sendable, Equatable {
         self.loginMethod = loginMethod
         self.accountTier = accountTier
         self.costUsage = costUsage
-        self.bedrockUsage = bedrockUsage
         self.dailyUsageReport = dailyUsageReport
         self.extensionMetrics = extensionMetrics
+    }
+
+    // MARK: - Daily Report
+
+    public func withDailyUsageReport(_ report: DailyUsageReport?) -> UsageSnapshot {
+        UsageSnapshot(
+            providerId: providerId,
+            quotas: quotas,
+            capturedAt: capturedAt,
+            accountEmail: accountEmail,
+            accountOrganization: accountOrganization,
+            loginMethod: loginMethod,
+            accountTier: accountTier,
+            costUsage: costUsage,
+            dailyUsageReport: report,
+            extensionMetrics: extensionMetrics
+        )
+    }
+
+    /// A refresh that skipped the local scan keeps the report of the previous reading.
+    public func carryingDailyReport(of previous: UsageSnapshot?) -> UsageSnapshot {
+        guard dailyUsageReport == nil, let kept = previous?.dailyUsageReport else { return self }
+        return withDailyUsageReport(kept)
     }
 
     // MARK: - Domain Queries

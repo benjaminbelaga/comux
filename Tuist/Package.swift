@@ -22,7 +22,7 @@ let packageSettings = PackageSettings(
 #endif
 
 let package = Package(
-    name: "Cortex",
+    name: "Comux",
     dependencies: [
         // Add your own dependencies here:
         // .package(url: "https://github.com/Alamofire/Alamofire", from: "5.0.0"),
@@ -30,7 +30,6 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.8.1"),
         .package(url: "https://github.com/Kolos65/Mockable.git", from: "0.5.0"),
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.12.0"),
-        .package(url: "https://github.com/awslabs/aws-sdk-swift", exact: "1.6.99"),
         .package(url: "https://github.com/steipete/SweetCookieKit.git", from: "0.3.0"),
         // Exposes MenuBarExtra's underlying NSStatusItem so the menu-bar label
         // can be driven imperatively (AppKit), surviving the SwiftUI label
@@ -41,9 +40,5 @@ let package = Package(
         // Foundation.Process — Subprocess has no pseudo-terminal support as of
         // 1.0.0 (swiftlang/swift-subprocess#227 is post-1.0).
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.0"),
-        // Dot-matrix loaders. Custom licence: commercial use is granted, but
-        // republishing the components as a reusable library is not — fine for
-        // consuming it here, so long as the source is never vendored.
-        .package(url: "https://github.com/mana-am/matrix-swift", from: "0.2.0"),
     ]
 )

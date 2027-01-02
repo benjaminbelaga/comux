@@ -1,8 +1,7 @@
 import Foundation
 
-/// One provider in the overview with all its account rows (Ben 2026-09-23:
-/// "une flèche qui déplie les abonnements"). Pure value built from the sorted
-/// rows — the view only decides whether to show the members.
+/// One provider in the overview with all its account rows. Pure value built from
+/// the sorted rows; the view only decides whether to show the members.
 public struct ProviderGroup: Identifiable, Sendable, Hashable {
     public let providerId: String
     /// Member rows, usable accounts first then by binding-window headroom
@@ -23,7 +22,7 @@ public struct ProviderGroup: Identifiable, Sendable, Hashable {
 extension ProviderSnapshot {
     /// Remaining percentage of the BINDING window: the lowest live, non-dollar
     /// window regardless of the display filter. A full 5h window does not make
-    /// an account usable when its week is exhausted (bible R36). nil when the
+    /// an account usable when its week is exhausted. nil when the
     /// row carries no live percentage at all.
     public var bindingRemaining: Double? {
         windows.filter { !$0.isDollarBased && !$0.isStale }.map(\.percentRemaining).min()
@@ -58,7 +57,7 @@ extension OverviewBuilder {
             }?.element ?? first
             // Member order inside an expanded group: usable accounts first,
             // then by binding-window headroom descending, so the launchable
-            // seats float to the top (Ben 2026-09-23). Ties keep account order.
+            // seats float to the top. Ties keep account order.
             let sortedRows = rows.enumerated().sorted { lhs, rhs in
                 let l = (lhs.element.isUsableNow ? 1 : 0, lhs.element.bindingRemaining ?? -1)
                 let r = (rhs.element.isUsableNow ? 1 : 0, rhs.element.bindingRemaining ?? -1)

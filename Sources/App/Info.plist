@@ -5,29 +5,29 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>Cortex</string>
+    <string>Comux</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>fr.yoyaku.cortex</string>
+    <string>app.comux.Comux</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Cortex</string>
+    <string>Comux</string>
     <key>CFBundleDisplayName</key>
-    <string>Cortex</string>
+    <string>Comux</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.1.0</string>
+    <string>1.0.0</string>
     <key>CFBundleVersion</key>
-    <string>20100</string>
-    <key>CortexGitSHA</key>
-    <string>$(CORTEX_GIT_SHA)</string>
-    <key>CortexBuildUTC</key>
-    <string>$(CORTEX_BUILD_UTC)</string>
-    <key>CortexGitDirty</key>
-    <string>$(CORTEX_GIT_DIRTY)</string>
+    <string>1</string>
+    <key>ComuxGitSHA</key>
+    <string>$(COMUX_GIT_SHA)</string>
+    <key>ComuxBuildUTC</key>
+    <string>$(COMUX_BUILD_UTC)</string>
+    <key>ComuxGitDirty</key>
+    <string>$(COMUX_GIT_DIRTY)</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
@@ -38,15 +38,6 @@
     <string>Copyright 2025 TDDWorks, 2026 Benjamin Belaga. All rights reserved.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
-    <key>SUFeedURL</key>
-    <string>https://benjaminbelaga.github.io/Cortex/appcast.xml</string>
-    <!-- A Cortex-specific Sparkle key is provisioned at first signed release;
-         never reuse the upstream Cortex signing key. Automatic checks stay
-         disabled until that key is configured. -->
-    <key>SUEnableAutomaticChecks</key>
-    <false/>
-    <key>SUAutomaticallyUpdate</key>
-    <false/>
     <key>NSSupportsLiveActivities</key>
     <true/>
     <key>ITSAppUsesNonExemptEncryption</key>
@@ -57,17 +48,16 @@
             <key>CFBundleTypeRole</key>
             <string>Viewer</string>
             <key>CFBundleURLName</key>
-            <string>fr.yoyaku.cortex</string>
+            <string>app.comux.Comux</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>cortex</string>
-                <string>claudebar</string>
+                <string>comux</string>
             </array>
         </dict>
     </array>
     <key>ATSApplicationFontsPath</key>
     <string>Fonts</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Cortex ouvre les missions et les séquences de connexion dans votre terminal.</string>
+    <string>Comux opens sign-in commands in your terminal.</string>
 </dict>
 </plist>

@@ -7,14 +7,13 @@ import Domain
 struct AlibabaAccountAdapterTests {
 
     private static func fixtureDescriptor(
-        profile: String = "cortex-monitor",
+        profile: String = "comux-monitor",
         verified: String? = nil
     ) -> AccountDescriptor {
         AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-00000000A11B")!,
             providerId: "qwen", label: "Token Plan",
             profile: .bailianProfile(profile),
-            source: .native,
             verifiedIdentity: verified.map {
                 VerifiedIdentity(
                     email: $0, orgId: nil, orgName: nil,
@@ -27,7 +26,7 @@ struct AlibabaAccountAdapterTests {
 
     private static func workspaceStatus(_ id: String = "ws-hhugyjljove6wldy") -> AlibabaAuthStatus {
         AlibabaAuthStatus(
-            authenticated: true, config: "cortex-monitor",
+            authenticated: true, config: "comux-monitor",
             apiKey: .init(source: "config", masked: "sk-w…QvzE",
                           baseURL: "https://\(id).ap-southeast-1.maas.aliyuncs.com"),
             console: .init(source: "config", masked: "890b…3402",
@@ -81,8 +80,7 @@ struct AlibabaAccountAdapterTests {
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "ws-hhugyjljove6wldy",
-            targetSource: .native
+            expectedIdentityEmail: "ws-hhugyjljove6wldy"
         )))
         #expect(await launcher.loginCallsNow() == 1)
         guard case .profileDetected = states.first else {
@@ -111,7 +109,7 @@ struct AlibabaAccountAdapterTests {
             pollInterval: .milliseconds(1), pollTimeout: 0.5
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(), targetSource: .native
+            descriptor: Self.fixtureDescriptor()
         )))
         #expect(await launcher.loginCallsNow() == 0)
         #expect(states.contains { if case .identityConfirmed = $0 { return true } else { return false } })
@@ -127,7 +125,7 @@ struct AlibabaAccountAdapterTests {
             pollInterval: .milliseconds(1), pollTimeout: 0.5
         )
         _ = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(), targetSource: .native
+            descriptor: Self.fixtureDescriptor()
         )))
         #expect(await launcher.lastSiteNow() == "domestic")
     }
@@ -165,7 +163,7 @@ struct AlibabaAccountAdapterTests {
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "ws-hhugyjljove6wldy", targetSource: .native
+            expectedIdentityEmail: "ws-hhugyjljove6wldy"
         )))
         if case .failed(_, let error) = states.last {
             guard case .identityMismatch(let expected, let actual) = error else {
@@ -187,7 +185,7 @@ struct AlibabaAccountAdapterTests {
             pollInterval: .milliseconds(1), pollTimeout: 0.01
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(), targetSource: .native
+            descriptor: Self.fixtureDescriptor()
         )))
         if case .failed(_, let error) = states.last {
             if case .timeout = error {} else { Issue.record("expected .timeout, got \(error)") }
@@ -204,10 +202,10 @@ struct AlibabaAccountAdapterTests {
             pollInterval: .milliseconds(1), pollTimeout: 0.5
         )
         let wrong = AccountDescriptor(
-            providerId: "qwen", label: "x", profile: .none, source: .native
+            providerId: "qwen", label: "x", profile: .none
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
-            descriptor: wrong, targetSource: .native
+            descriptor: wrong
         )))
         if case .failed(_, let error) = states.last {
             guard case .dependencyMissing(let tool) = error else {
@@ -225,7 +223,7 @@ struct AlibabaAccountAdapterTests {
             authStatusProbe: StubProbe(responses: [Self.workspaceStatus()]),
             terminalLauncher: StubLauncher()
         )
-        let identity = try await adapter.verifyIdentity(profile: .bailianProfile("cortex-monitor"))
+        let identity = try await adapter.verifyIdentity(profile: .bailianProfile("comux-monitor"))
         #expect(identity?.email == "ws-hhugyjljove6wldy")
         #expect(identity?.method == .alibabaConsole)
     }

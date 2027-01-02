@@ -1,6 +1,6 @@
 # Dashboard window
 
-Cortex runs as a menu-bar app (`LSUIElement`). The compact `MenuBarExtra` popover
+Comux runs as a menu-bar app (`LSUIElement`). The compact `MenuBarExtra` popover
 answers "what do I have left right now" in a few lines; the **Dashboard window**
 is the larger, always-on-screen surface for the same data. This document covers
 how that window is opened and why it is a dedicated root rather than the popover
@@ -20,10 +20,10 @@ click, in order:
    come forward on its own.
 
 The `Window` scene holds one instance per id, so ten clicks never create ten
-windows. Closing the Dashboard leaves Cortex running in the menu bar; native
+windows. Closing the Dashboard leaves Comux running in the menu bar; native
 macOS full-screen stays a separate system command.
 
-The action is injected by the app composition (`CortexApp.openDashboardWindow`)
+The action is injected by the app composition (`ComuxApp.openDashboardWindow`)
 through `MenuContentView.onOpenDashboard`, so the menu does not have to own the
 window lifecycle or the popover binding.
 
@@ -63,6 +63,6 @@ mutated a flag no surface renders would be a dead control.
 | File | Role |
 |---|---|
 | `Sources/App/Views/Overview/DashboardWindowView.swift` | the window root + `DashboardWindowLayout` |
-| `Sources/App/CortexApp.swift` | `Window(id: "dashboard")` scene + `openDashboardWindow()` |
+| `Sources/App/ComuxApp.swift` | `Window(id: "dashboard")` scene + `openDashboardWindow()` |
 | `Sources/App/Views/MenuContentView.swift` | **Open dashboard** button and `onOpenDashboard` injection |
 | `Sources/App/Views/Overview/OverviewDashboardView.swift` | `rendersAccountCatalog` gate |

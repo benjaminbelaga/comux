@@ -28,7 +28,7 @@ struct DailyUsageStatTests {
             workingTime: 0,
             sessionCount: 0
         )
-        #expect(stat.formattedTokens == "19.5M")
+        #expect(stat.formattedTokens == "19.50M")
     }
 
     @Test func `formats medium token count as thousands`() {
@@ -39,7 +39,7 @@ struct DailyUsageStatTests {
             workingTime: 0,
             sessionCount: 0
         )
-        #expect(stat.formattedTokens == "1.2K")
+        #expect(stat.formattedTokens == "1.2k")
     }
 
     @Test func `formats small token count as raw number`() {
@@ -179,7 +179,7 @@ struct DailyUsageStatTests {
             cacheReadTokens: 25_000_000,
             cachedSavings: 0
         )
-        #expect(stat.formattedCacheTokens == "37.0M")
+        #expect(stat.formattedCacheTokens == "37.00M")
     }
 
     @Test func `existing init still works without cache fields`() {

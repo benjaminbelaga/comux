@@ -1,11 +1,11 @@
 import Foundation
 import Domain
 
-/// Installs and uninstalls the `cortex-statusline.sh` shim that wraps
+/// Installs and uninstalls the `comux-app-statusline.sh` shim that wraps
 /// `~/.claude/settings.json`'s `statusLine.command`. Same idempotence
 /// discipline as `HookInstaller`:
 ///
-/// - The sentinel `~/.claudebar/statusline-original.json` remembers the
+/// - The sentinel `~/.comux/statusline-original.json` remembers the
 ///   user's pre-shim command so `uninstall()` is byte-for-byte restore.
 /// - A second `install()` call is a no-op when the sentinel + shim agree
 ///   with what's in settings.json. If the user edited `statusLine.command`
@@ -20,7 +20,7 @@ import Domain
 public enum ClaudeStatusLineInstaller {
     /// Marker embedded in the shim filename so `isInstalled()` can recognize
     /// our wrapper from the `statusLine.command` path alone.
-    static let shimMarker = "cortex-statusline"
+    static let shimMarker = "comux-app-statusline"
 
     public struct Paths: Equatable, Sendable {
         public let settingsPath: String
@@ -42,11 +42,12 @@ public enum ClaudeStatusLineInstaller {
 
         public static let `default`: Paths = {
             let home = NSHomeDirectory()
+            let data = ComuxIdentity.dataDirectory(home: URL(fileURLWithPath: home)).path
             return Paths(
                 settingsPath: "\(home)/.claude/settings.json",
-                binDirectory: "\(home)/.claudebar/bin",
-                shimPath: "\(home)/.claudebar/bin/cortex-statusline.sh",
-                sentinelPath: "\(home)/.claudebar/statusline-original.json"
+                binDirectory: "\(data)/bin",
+                shimPath: "\(data)/bin/comux-app-statusline.sh",
+                sentinelPath: "\(data)/statusline-original.json"
             )
         }()
     }
@@ -100,7 +101,7 @@ public enum ClaudeStatusLineInstaller {
         try writeShim(paths: paths)
 
         var statusLine = settings["statusLine"] as? [String: Any] ?? [:]
-        statusLine["command"] = paths.shimPath
+        statusLine["command"] = shellQuoted(paths.shimPath)
         settings["statusLine"] = statusLine
 
         try writeSettings(settings, paths: paths)
@@ -145,6 +146,11 @@ public enum ClaudeStatusLineInstaller {
     struct StoredSentinel: Codable, Equatable {
         let originalCommand: String?
         let installedAt: Date
+    }
+
+    /// Single-quotes a path for the shell.
+    static func shellQuoted(_ path: String) -> String {
+        "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     static func readOrCreateSettings(paths: Paths) throws -> [String: Any] {
@@ -197,8 +203,8 @@ public enum ClaudeStatusLineInstaller {
     /// 2. Pipes stdin to the **original** statusLine command if one was
     ///    captured at install time (so the user's own renderer keeps
     ///    working unchanged).
-    /// 3. POSTs the same JSON to the Cortex StatusLineObserver on localhost
-    ///    (background, 1-second timeout, best-effort — a Cortex outage never
+    /// 3. POSTs the same JSON to the Comux StatusLineObserver on localhost
+    ///    (background, 1-second timeout, best-effort — a Comux outage never
     ///    breaks the user's shell renderer).
     /// 4. Emits the original command's stdout unchanged so Claude displays
     ///    exactly what it would have before the wrap.
@@ -209,34 +215,34 @@ public enum ClaudeStatusLineInstaller {
         )
         let script = """
         #!/bin/bash
-        # cortex-statusline.sh — installed by Cortex. Marker: \(shimMarker)
+        # comux-app-statusline.sh — installed by Comux. Marker: \(shimMarker)
         # Relays Claude's statusline JSON to the user's original command AND
-        # POSTs the same payload to the Cortex StatusLineObserver (localhost-only).
-        # Best-effort: a Cortex outage never breaks the shell renderer.
+        # POSTs the same payload to the Comux StatusLineObserver (localhost-only).
+        # Best-effort: a Comux outage never breaks the shell renderer.
 
         set -e
 
         PAYLOAD=$(cat)
 
-        # Discover the Cortex observer port. Missing port file = Cortex not running;
+        # Discover the Comux observer port. Missing port file = Comux not running;
         # the user's renderer still gets the original command's output.
-        PORT_FILE="$HOME/.claude/cortex-statusline-port"
-        CORTEX_PORT=$(cat "$PORT_FILE" 2>/dev/null || echo "")
+        PORT_FILE="$HOME/.claude/comux-app-statusline-port"
+        COMUX_PORT=$(cat "$PORT_FILE" 2>/dev/null || echo "")
         # The session's own config dir when Claude runs an isolated profile
         # (CLAUDE_CONFIG_DIR), else the default home. This keys the observation
         # per account so multi-profile setups don't collapse onto one row.
         CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
         # Read the saved original command (set by ClaudeStatusLineInstaller).
-        SENTINEL="$HOME/.claudebar/statusline-original.json"
+        SENTINEL=\(shellQuoted(paths.sentinelPath))
         ORIGINAL=$(jq -r '.originalCommand // empty' "$SENTINEL" 2>/dev/null || echo "")
 
-        # 1. POST to the Cortex observer (best-effort, never blocks the renderer).
-        if [ -n "$CORTEX_PORT" ]; then
+        # 1. POST to the Comux observer (best-effort, never blocks the renderer).
+        if [ -n "$COMUX_PORT" ]; then
             ENCODED=$(printf '%s' "$CONFIG_DIR" | jq -sRr @uri 2>/dev/null || echo "")
             (
                 printf '%s' "$PAYLOAD" | curl -s -m 1 -X POST \\
-                    "http://localhost:${CORTEX_PORT}/statusline?configDir=${ENCODED}" \\
+                    "http://localhost:${COMUX_PORT}/statusline?configDir=${ENCODED}" \\
                     -H 'Content-Type: application/json' \\
                     -d @- > /dev/null 2>&1
             ) &

@@ -91,8 +91,7 @@ struct AccountEnrolmentTests {
     private static let sampleDescriptor = AccountDescriptor(
         uuid: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
         providerId: "claude", label: "Personal",
-        profile: .claudeConfigDir("/home/u/.claude-personal"),
-        source: .router
+        profile: .claudeConfigDir("/home/u/.claude-personal")
     )
 
     @Test("EnrolmentState equality carries observedAt timestamp")
@@ -110,8 +109,7 @@ struct AccountEnrolmentTests {
         let desc = AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
             providerId: "codex", label: "k",
-            profile: .codexHome("/home/u/.codex-k"),
-            source: .native
+            profile: .codexHome("/home/u/.codex-k")
         )
         let s: EnrolmentState = .failed(desc, error: .timeout(afterSeconds: 300))
         guard case let .failed(d, e) = s else {
@@ -157,17 +155,14 @@ struct AccountEnrolmentTests {
         let desc = AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
             providerId: "claude", label: "work",
-            profile: .claudeConfigDir("/home/u/.claude-work"),
-            source: .router
+            profile: .claudeConfigDir("/home/u/.claude-work")
         )
-        let a = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: "b@y.fr", targetSource: .router)
-        let b = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: "b@y.fr", targetSource: .router)
-        let c = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: nil, targetSource: .router)
-        let d = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: "b@y.fr", targetSource: .native)
+        let a = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: "b@example.com")
+        let b = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: "b@example.com")
+        let c = EnrolmentIntent(descriptor: desc, expectedIdentityEmail: nil)
         #expect(a == b)
         #expect(a != c)
-        #expect(a != d)
-        #expect(a.expectedIdentityEmail == "b@y.fr")
+        #expect(a.expectedIdentityEmail == "b@example.com")
     }
 
     // MARK: - State coverage cross-check
@@ -176,7 +171,7 @@ struct AccountEnrolmentTests {
     func allStatesConstructable() {
         let d = Self.sampleDescriptor
         let v = VerifiedIdentity(
-            email: "b@y.fr", orgId: nil, orgName: nil,
+            email: "b@example.com", orgId: nil, orgName: nil,
             verifiedAt: Date(timeIntervalSince1970: 1_700_000_000),
             method: .claudeAuthStatus
         )

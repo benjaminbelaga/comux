@@ -4,7 +4,7 @@ import Mockable
 /// Repository protocol for all app-level settings (display, sync, budget, etc.).
 /// Provider-specific settings live in `ProviderSettingsRepository` sub-protocols.
 ///
-/// Both protocols share one backing store (`~/.claudebar/settings.json`).
+/// Both protocols share one backing store (`~/.comux/settings.json`).
 /// `AppSettings` wraps this as an `@Observable` for SwiftUI.
 @Mockable
 public protocol AppSettingsRepository: Sendable {
@@ -83,24 +83,15 @@ public protocol AppSettingsRepository: Sendable {
     func setOverviewExpandedGroups(_ ids: Set<String>)
 
     /// Preferred model families per overview row id (`provider` or `provider|account`).
-    /// A display preference, never a routing guarantee (bible §6).
+    /// A display preference, never a routing guarantee.
     func preferredModels() -> [String: [String]]
     func setPreferredModels(_ map: [String: [String]])
 
     /// Provider-level preferred LLM (Settings → provider): one family id per
     /// provider id, shown ONCE on the provider's group header. A display
-    /// preference, never a routing guarantee (bible §6).
+    /// preference, never a routing guarantee.
     func providerPreferredModel() -> [String: String]
     func setProviderPreferredModel(_ map: [String: String])
-
-    /// Selected "Priority" recommendation profile (plan / execute / flexible).
-    /// Stored as the raw string; defaults to `.plan`.
-    func routeProfile() -> RouterRouteNow.Profile
-    func setRouteProfile(_ profile: RouterRouteNow.Profile)
-
-    /// Whether the "Priority" card is expanded (default: collapsed).
-    func priorityCardExpanded() -> Bool
-    func setPriorityCardExpanded(_ expanded: Bool)
 
     /// What the menu-bar glyph shows (text / running cat / both).
     func menuBarGlyphMode() -> MenuBarGlyphMode

@@ -1,7 +1,7 @@
 import Foundation
 import Domain
 
-/// Observes `QuotaMonitor` and `AppSettings` to export the current status to `~/.claudebar/status.json`.
+/// Observes `QuotaMonitor` and `AppSettings` to export the current status to `~/.comux/status.json`.
 ///
 /// This provides a zero-latency, offline integration endpoint for external macOS utilities
 /// like BetterTouchTool (BTT), MTMR, Raycast, SwiftBar, and terminal scripts.
@@ -88,8 +88,7 @@ public final class StatusExportDriver {
         if let fileURL {
             self.fileURL = fileURL
         } else {
-            let home = FileManager.default.homeDirectoryForCurrentUser
-            self.fileURL = home.appendingPathComponent(".claudebar/status.json")
+            self.fileURL = ComuxIdentity.dataDirectory().appendingPathComponent("status.json")
         }
     }
 
@@ -142,20 +141,7 @@ public final class StatusExportDriver {
 
         let isoFormatter = ISO8601DateFormatter()
         let providers = monitor.enabledProviders.map { provider in
-            let snapshot = provider.snapshot
-            let primary = snapshot?.quotas.first ?? snapshot?.lowestQuota
-            return ExportPayload.ProviderSummary(
-                id: provider.id,
-                name: provider.name,
-                // A provider that was never probed (or whose probe returned no
-                // windows) has no measurement: export "unknown", never a
-                // reassuring "healthy" borrowed from a snapshot that is absent.
-                status: snapshot.map { statusName($0.overallStatus) } ?? "unknown",
-                percentRemaining: primary?.percentRemaining,
-                percentUsed: primary?.percentUsed,
-                resetsAt: primary?.resetsAt.map { isoFormatter.string(from: $0) },
-                resetText: primary?.resetText
-            )
+            summary(of: provider, isoFormatter: isoFormatter)
         }
 
         return ExportPayload(
@@ -164,11 +150,41 @@ public final class StatusExportDriver {
             // no longer a proxy for "the export is dead".
             enabled: settings.touchBarEnabled,
             updatedAt: "",
-            menuBarText: label?.text ?? selected?.name ?? "Cortex",
+            menuBarText: label?.text ?? selected?.name ?? "Comux",
             status: statusString,
             selectedProviderId: monitor.selectedProviderId,
             selectedProviderName: selected?.name,
             providers: providers
+        )
+    }
+
+    /// A provider with several accounts exports its most usable one, the same
+    /// one the overview shows, so a widget never reads "depleted" while another
+    /// account still has room.
+    private func summary(
+        of provider: any AIProvider,
+        isoFormatter: ISO8601DateFormatter
+    ) -> ExportPayload.ProviderSummary {
+        var snapshot = provider.snapshot
+        if let multi = provider as? any MultiAccountProvider, multi.accounts.count > 1,
+           let best = OverviewBuilder.groups(OverviewBuilder.build(providers: [provider])).first?.representative {
+            snapshot = multi.accounts
+                .first { "\(provider.id)|\($0.accountId)" == best.id }
+                .flatMap { multi.accountSnapshots[$0.accountId] }
+        }
+        // The status is that of the lowest window, so the figures are its own too.
+        let primary = snapshot?.lowestQuota
+        return ExportPayload.ProviderSummary(
+            id: provider.id,
+            name: provider.name,
+            // A provider that was never probed (or whose probe returned no
+            // windows) has no measurement: export "unknown", never a
+            // reassuring "healthy" borrowed from a snapshot that is absent.
+            status: snapshot.map { statusName($0.overallStatus) } ?? "unknown",
+            percentRemaining: primary?.percentRemaining,
+            percentUsed: primary?.percentUsed,
+            resetsAt: primary?.resetsAt.map { isoFormatter.string(from: $0) },
+            resetText: primary?.resetText
         )
     }
 

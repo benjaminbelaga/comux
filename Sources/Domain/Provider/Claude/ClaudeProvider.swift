@@ -25,13 +25,16 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
     public var isEnabled: Bool {
         didSet {
             settingsRepository.setEnabled(isEnabled, forProvider: id)
+            // Its accounts may have changed while it was off.
+            if isEnabled, !oldValue { reloadAccounts() }
         }
     }
 
     // MARK: - State (Observable)
 
-    /// Whether the provider is currently syncing data
-    public private(set) var isSyncing: Bool = false
+    /// Switching the active row cannot strand the previous row's spinner.
+    private(set) var outstanding: [String: Int] = [:]
+    public var isSyncing: Bool { outstanding[activeAccount.accountId] != nil }
 
     /// The current usage snapshot (nil if never refreshed or unavailable)
     public private(set) var snapshot: UsageSnapshot?
@@ -70,6 +73,10 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
 
     /// Probes for each configured account.
     private var accountProbes: [String: AccountProbes] = [:]
+
+    /// One shared probe chain per distinct normalized login source. Several
+    /// accounts on the default login run ONE `claude /usage` per refresh, and overlapping refreshes join the in-flight chain.
+    private let probeChain = ClaudeProbeChain()
 
     /// Factories for creating per-account probes.
     private let cliProbeFactory: (String?) -> any UsageProbe
@@ -162,6 +169,31 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
 
     /// Optional analyzer for daily usage from JSONL session data
     private let dailyUsageAnalyzer: (any DailyUsageAnalyzing)?
+
+    /// The probe source (`claudeConfigDir`, `nil` = the default login) each
+    /// account reads, keyed by account id. Two accounts sharing a source read
+    /// the SAME login, so an anonymous reading from it proves nothing about
+    /// either of them.
+    private var accountSources: [String: String?] = [:]
+
+    /// The account each login last named, keyed like the probe chain.
+    private var signedIn: [String: String] = [:]
+
+    /// The login sources a full cycle has already followed, so a single
+    /// account refresh records the login without moving the selection.
+    private var followedSources: Set<String> = []
+
+    /// The reading exposed at provider level for the active account. An account
+    /// sharing this Mac's login cannot be read on its own, so the signed-in
+    /// account's reading stands in; the account rows keep saying which was read.
+    private var activeSnapshot: UsageSnapshot? {
+        let activeId = activeAccount.accountId
+        if let own = accountSnapshots[activeId] { return own }
+        let key = Self.chainKey(for: accountSources[activeId] ?? nil)
+        guard let owner = signedIn[key], owner != activeId,
+              stillOnSource(owner, sourceKey: key) else { return nil }
+        return accountSnapshots[owner]
+    }
 
     /// Returns the probe pair for the active account.
     private var activeProbes: AccountProbes {
@@ -296,63 +328,238 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
         return snapshot
     }
 
-    /// Refreshes a specific account's usage data and updates its snapshot.
-    /// If `accountId` matches the active account, the provider-level `snapshot`
-    /// is also updated.
-    @discardableResult
+    /// A single-row request may discover the owner on a sibling. The caller
+    /// only receives a result if it asked for the actual owner.
     private func refreshAccount(_ accountId: String, kind: RefreshKind) async throws -> UsageSnapshot {
-        let probes = accountProbes[accountId] ?? activeProbes
-        let isActive = accountId == activeAccount.accountId
+        guard accounts.contains(where: { $0.accountId == accountId }) else { throw ProbeError.noData }
+        let key = Self.chainKey(for: accountSources[accountId] ?? nil)
+        return try await refreshSource(key, requested: accountId, kind: kind)
+    }
 
-        if isActive {
-            isSyncing = true
-        }
+    private func beginRefresh(_ accountId: String) {
+        outstanding[accountId, default: 0] += 1
         accountRefreshStates[accountId] = .refreshing
-        defer {
-            if isActive {
-                isSyncing = false
-            }
-        }
+    }
 
+    private func endRefresh(_ accountId: String) {
+        let remaining = (outstanding[accountId] ?? 1) - 1
+        outstanding[accountId] = remaining > 0 ? remaining : nil
+        if remaining == 0, accountRefreshStates[accountId] == .refreshing {
+            accountRefreshStates[accountId] = .idle
+        }
+    }
+
+    /// Stamps a typed chain failure on ONE account. A throttle is its own
+    /// state; it is never dressed as an auth failure for a sibling.
+    private func stamp(_ failure: ClaudeProbeFailure, for accountId: String) {
+        if accountId == activeAccount.accountId {
+            lastError = failure.error ?? ProbeError.executionFailed(failure.localizedDescription)
+        }
+        accountRefreshStates[accountId] = .failed(message: failure.localizedDescription)
+    }
+
+    /// All spellings of the default profile share a flight and a cooldown.
+    private static func chainKey(for source: String?) -> String {
+        ClaudeReadingAttribution.normalizedSource(source) ?? "default-login"
+    }
+
+    private enum ReadingClaim {
+        case none
+        case one(String)
+        case many
+    }
+
+    private func claim(for reading: UsageSnapshot, on sourceKey: String) -> ReadingClaim {
+        let sameLogin = accounts.filter {
+            Self.chainKey(for: accountSources[$0.accountId] ?? nil) == sourceKey
+        }
+        let seen = ClaudeAccountIdentity(email: reading.accountEmail)
+        guard seen.hasIdentity else {
+            // An anonymous reading is nobody's unless the login is read by
+            // exactly one account; on a shared login `deliver` refuses it.
+            return sameLogin.count == 1 ? .one(sameLogin[0].accountId) : .none
+        }
+        let shared = sameLogin.count > 1
+        let matches = sameLogin.filter { account in
+            ClaudeReadingAttribution.decide(
+                reading: seen,
+                expected: ClaudeAccountIdentity(email: account.email),
+                sourceIsShared: shared
+            ) == .attribute
+        }
+        switch matches.count {
+        case 0: return .none
+        case 1: return .one(matches[0].accountId)
+        default: return .many
+        }
+    }
+
+    /// Whether `accountId` is STILL configured on the login the chain just
+    /// measured. Both sides can move while a probe is in flight: a removed
+    /// account must not be resurrected, and an account moved to another
+    /// profile must not be painted with the old login's numbers.
+    private func stillOnSource(_ accountId: String, sourceKey: String) -> Bool {
+        guard accounts.contains(where: { $0.accountId == accountId }) else { return false }
+        return Self.chainKey(for: accountSources[accountId] ?? nil) == sourceKey
+    }
+
+    /// Runs the tier chain ONCE for a login source. The result is the reading
+    /// every account on that source evaluates, or the failure the source hit.
+    ///
+    /// - A reading that carries an identity is FINAL: it positively names
+    ///   someone, and every tier reads the same login, so no fallback could
+    ///   name it differently.
+    /// - A reading with NO identity is returned only when the source is not
+    ///   shared. On a shared login it may belong to any sibling, so the chain
+    ///   offers the next tier; if none names it, the ambiguity itself is the
+    ///   result (the refusal), never an anonymous bar on several rows.
+    /// - A rate limit is final: the fallback talks to the same backend.
+    private func runProbeChain(
+        probes: AccountProbes,
+        sourceIsShared: Bool
+    ) async -> Result<UsageSnapshot, ClaudeProbeFailure> {
+        let primary: Result<UsageSnapshot, Error>
         do {
-            let newSnapshot = try await probes.active(for: probeMode).probe()
-            let reported = await report(for: newSnapshot, kind: kind)
-            accountSnapshots[accountId] = reported
-            accountRefreshStates[accountId] = .ready
-            if isActive {
-                snapshot = reported
-                lastError = nil
-            }
-            return reported
-        } catch let primaryError {
-            if Self.shouldAttemptFallback(after: primaryError) {
-                for fallback in await probes.fallbackTiers(
-                    for: probeMode, cliFallbackEnabled: cliFallbackEnabled
-                ) {
-                    do {
-                        let newSnapshot = try await fallback.probe()
-                        let reported = await report(for: newSnapshot, kind: kind)
-                        accountSnapshots[accountId] = reported
-                        accountRefreshStates[accountId] = .ready
-                        if isActive {
-                            snapshot = reported
-                            lastError = nil
-                        }
-                        return reported
-                    } catch {
-                        // This tier failed too — offer the next one before
-                        // surfacing the primary error.
-                        continue
-                    }
-                }
-            }
-
-            if isActive {
-                lastError = primaryError
-            }
-            accountRefreshStates[accountId] = .failed(message: primaryError.localizedDescription)
-            throw primaryError
+            primary = .success(try await probes.active(for: probeMode).probe())
+        } catch {
+            primary = .failure(error)
         }
+        if case .success(let reading) = primary {
+            let named = ClaudeAccountIdentity(email: reading.accountEmail).hasIdentity
+            if named || !sourceIsShared { return .success(reading) }
+        }
+        var primaryFailure: ClaudeProbeFailure?
+        if case .failure(let error) = primary {
+            let failure = Self.probeFailure(from: error)
+            if case .probe(.rateLimited) = failure { return .failure(failure) }
+            primaryFailure = failure
+        }
+
+        for fallback in await probes.fallbackTiers(
+            for: probeMode, cliFallbackEnabled: cliFallbackEnabled
+        ) {
+            let result: Result<UsageSnapshot, Error>
+            do {
+                result = .success(try await fallback.probe())
+            } catch {
+                result = .failure(error)
+            }
+            switch result {
+            case .success(let reading):
+                let named = ClaudeAccountIdentity(email: reading.accountEmail).hasIdentity
+                if named || !sourceIsShared { return .success(reading) }
+            case .failure(let error):
+                let failure = Self.probeFailure(from: error)
+                if case .probe(.rateLimited) = failure { return .failure(failure) }
+                if primaryFailure == nil { primaryFailure = failure }
+            }
+        }
+
+        if case .success = primary {
+            // Every tier answered anonymously on a shared login.
+            return .failure(.refusal(.ambiguousSource))
+        }
+        return .failure(primaryFailure ?? .refusal(.ambiguousSource))
+    }
+
+    private static func probeFailure(from error: Error) -> ClaudeProbeFailure {
+        if let refusal = error as? ClaudeIdentityRefusal { return .refusal(refusal.reason) }
+        if let probe = error as? ProbeError { return .probe(probe) }
+        return .other(error.localizedDescription)
+    }
+
+    /// Display the quota immediately. A shared probe can have both background
+    /// and interactive callers. Only the interactive ones need the JSONL scan.
+    private func deliver(_ reading: UsageSnapshot, for accountId: String,
+                         sourceKey: String, kind: RefreshKind) async throws -> UsageSnapshot {
+        guard stillOnSource(accountId, sourceKey: sourceKey) else { throw ProbeError.noData }
+        let carried = reading.carryingDailyReport(of: accountSnapshots[accountId])
+        if carried != accountSnapshots[accountId] || accountRefreshStates[accountId] != .ready {
+            publish(carried, for: accountId)
+        }
+        guard kind != .background, dailyUsageAnalyzer != nil else { return carried }
+        let scan = ScanKey(source: sourceKey, account: accountId,
+                           email: ClaudeAccountIdentity(email: reading.accountEmail).normalizedEmail)
+        let reported = await enrich(carried, key: scan)
+        // The slow scan cannot resurrect a removed account, replace a newer
+        // quota, or publish under a profile that changed while it was running.
+        guard stillOnSource(accountId, sourceKey: sourceKey),
+              case .one(let owner) = claim(for: reading, on: sourceKey), owner == accountId,
+              let current = accountSnapshots[accountId] else { throw ProbeError.noData }
+        // A background tick can replace the meters while this scan runs.
+        // Merge only the report into the same profile, without completing
+        // a newer refresh, clearing its error or rolling back its timestamp.
+        guard let report = reported.dailyUsageReport,
+              current.dailyUsageReport == carried.dailyUsageReport,
+              ClaudeAccountIdentity(email: current.accountEmail).normalizedEmail ==
+                ClaudeAccountIdentity(email: reading.accountEmail).normalizedEmail else { return current }
+        let enriched = current.withDailyUsageReport(report)
+        if enriched != current {
+            accountSnapshots[accountId] = enriched
+            snapshot = activeSnapshot
+        }
+        return enriched
+    }
+
+    /// Stores a reading for `accountId`. The active-account check happens at
+    /// publish time, never before the probe's await: a late answer from A
+    /// after a switch to B must not appear under B. A removed account is not
+    /// resurrected by its in-flight probe.
+    private func publish(_ reading: UsageSnapshot, for accountId: String) {
+        guard accounts.contains(where: { $0.accountId == accountId }) else { return }
+        accountSnapshots[accountId] = reading
+        accountRefreshStates[accountId] = .ready
+        if accountId == activeAccount.accountId {
+            lastError = nil
+        }
+        snapshot = activeSnapshot
+    }
+
+    /// The account's state after a REFUSED measure.
+    ///
+    /// A CONTRADICTION means the numbers on screen belong to an account this row
+    /// no longer measures, so the previous reading is dropped — the active
+    /// account included, through its provider-level `snapshot`.
+    ///
+    /// An ANONYMOUS reading (`ambiguousSource`) proves nothing about the account:
+    /// no tier could name it, so the last ATTRIBUTED reading is KEPT and only
+    /// the state changes. Clearing it blanked the bars on every refresh in API
+    /// probe mode — that probe always reports no mailbox, so its reading is
+    /// anonymous by construction, and the clear happened BEFORE the fallback
+    /// tiers could name it. The account keeps its previous bars; `refreshAccount`
+    /// still records the refusal as its failure.
+    private func refuse(_ refusal: ClaudeReadingAttribution.Refusal, for accountId: String) {
+        accountRefreshStates[accountId] = .failed(message: refusal.message)
+        if accountId == activeAccount.accountId {
+            lastError = ClaudeIdentityRefusal(reason: refusal)
+        }
+        guard refusal.isContradiction else { return }
+        accountSnapshots[accountId] = nil
+        snapshot = activeSnapshot
+    }
+
+    /// The shared rule's decision for one reading against one configured
+    /// account. `sourceIsShared` counts the OTHER configured accounts probing
+    /// the same source: a reading without identity can then be nobody's.
+    private func attribution(
+        of reading: UsageSnapshot,
+        for accountId: String
+    ) -> ClaudeReadingAttribution.Decision {
+        guard let account = accounts.first(where: { $0.accountId == accountId }) else {
+            return .refuse(.unconfiguredAccount)
+        }
+        let source = accountSources[accountId] ?? nil
+        // Compared as LOGINS, not as stored strings: `nil`, the home directory
+        // and `<home>/.claude` all probe the same default login.
+        let shared = accounts.contains { other in
+            other.accountId != accountId
+                && ClaudeReadingAttribution.sourcesShareALogin(accountSources[other.accountId] ?? nil, source)
+        }
+        return ClaudeReadingAttribution.decide(
+            reading: ClaudeAccountIdentity(email: reading.accountEmail),
+            expected: ClaudeAccountIdentity(email: account.email),
+            sourceIsShared: shared
+        )
     }
 
     // MARK: - MultiAccountProvider Protocol
@@ -367,7 +574,7 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
             multiSettings.setActiveAccountId(accountId, forProvider: id)
         }
         // Surface the cached snapshot for the new active account if available.
-        snapshot = accountSnapshots[accountId]
+        snapshot = activeSnapshot
         return true
     }
 
@@ -376,15 +583,92 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
         try await refreshAccount(accountId, kind: .interactive)
     }
 
+    /// Group before launching work so even a synchronous answer runs only
+    /// once per login. Independent profiles can still refresh in parallel.
     public func refreshAllAccounts(_ kind: RefreshKind) async {
+        let keys = Set(accounts.map { Self.chainKey(for: accountSources[$0.accountId] ?? nil) })
         await withTaskGroup(of: Void.self) { group in
-            for account in accounts {
+            for key in keys {
                 group.addTask {
-                    _ = try? await self.refreshAccount(account.accountId, kind: kind)
+                    _ = try? await self.refreshSource(key, requested: nil, kind: kind)
                 }
             }
-            await group.waitForAll()
         }
+    }
+
+    private func refreshSource(_ key: String, requested: String?, kind: RefreshKind) async throws -> UsageSnapshot {
+        let members = accounts.compactMap { account -> String? in
+            Self.chainKey(for: accountSources[account.accountId] ?? nil) == key ? account.accountId : nil
+        }
+        guard let first = members.first else { throw ProbeError.noData }
+        let targets = requested.map { [$0] } ?? members
+        let probes = accountProbes[requested ?? first] ?? activeProbes
+        for id in targets { beginRefresh(id) }
+        defer { for id in targets { endRefresh(id) } }
+        try Task.checkCancellation()
+        let outcome = await probeChain.measure(source: key) {
+            await self.runProbeChain(probes: probes, sourceIsShared: members.count > 1)
+        }
+        try Task.checkCancellation()
+        let present = targets.filter { stillOnSource($0, sourceKey: key) }
+        guard !present.isEmpty else { throw ProbeError.noData }
+        switch outcome {
+        case .failure(.refusal(let reason)):
+            for id in present { refuse(reason, for: id) }
+            throw ClaudeIdentityRefusal(reason: reason)
+        case .failure(let failure):
+            for id in present { stamp(failure, for: id) }
+            throw failure.error ?? ProbeError.executionFailed(failure.localizedDescription)
+        case .success(let reading):
+            // Decide every refusal before awaiting the owner's daily report.
+            // No sibling ever passes through publication, even temporarily.
+            let owner: String?
+            switch claim(for: reading, on: key) {
+            case .one(let id): owner = members.contains(id) ? id : nil
+            case .none, .many: owner = nil
+            }
+            var rejection = ClaudeReadingAttribution.Refusal.ambiguousSource
+            for id in present where id != owner {
+                let reason: ClaudeReadingAttribution.Refusal
+                switch attribution(of: reading, for: id) {
+                case .refuse(let refusal): reason = refusal
+                case .attribute: reason = .ambiguousSource
+                }
+                refuse(reason, for: id)
+                if id == requested { rejection = reason }
+            }
+            guard let owner else {
+                signedIn[key] = nil
+                followedSources.remove(key)
+                snapshot = activeSnapshot
+                throw ClaudeIdentityRefusal(reason: rejection)
+            }
+            follow(owner, on: key, movingSelection: requested == nil)
+            let result = try await deliver(reading, for: owner, sourceKey: key, kind: kind)
+            if let requested, requested != owner { throw ClaudeIdentityRefusal(reason: rejection) }
+            return result
+        }
+    }
+
+    /// Only the signed-in account of a login can be read, so a selection on that
+    /// login follows it on a full cycle: on the first reading and when the login
+    /// changes. An account picked in between stays picked; the provider-level
+    /// reading falls back to the signed-in account on the same login.
+    private func follow(_ owner: String, on sourceKey: String, movingSelection: Bool) {
+        let previous = signedIn.updateValue(owner, forKey: sourceKey)
+        let loginChanged = previous != nil && previous != owner
+        if movingSelection {
+            if (loginChanged || !followedSources.contains(sourceKey)),
+               owner != activeAccount.accountId,
+               stillOnSource(activeAccount.accountId, sourceKey: sourceKey) {
+                switchAccount(to: owner)
+                lastError = nil
+            }
+            followedSources.insert(sourceKey)
+        } else if loginChanged {
+            followedSources.remove(sourceKey)
+        }
+        snapshot = activeSnapshot
     }
 
     @discardableResult
@@ -410,6 +694,7 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
                 cli: cliProbe, api: apiProbe, statusLine: statusLineProbeFactory?(nil)
             )
             accountRefreshStates = [ProviderAccount.defaultAccountId: accountRefreshStates[ProviderAccount.defaultAccountId] ?? .idle]
+            applySources(configDirs: [ProviderAccount.defaultAccountId: nil])
             return
         }
 
@@ -421,6 +706,7 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
                 cli: cliProbe, api: apiProbe, statusLine: statusLineProbeFactory?(nil)
             )]
             accountRefreshStates = [ProviderAccount.defaultAccountId: accountRefreshStates[ProviderAccount.defaultAccountId] ?? .idle]
+            applySources(configDirs: [ProviderAccount.defaultAccountId: nil])
             return
         }
 
@@ -451,8 +737,28 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
             multiSettings.setActiveAccountId(activeAccount.accountId, forProvider: id)
         }
 
+        applySources(configDirs: Dictionary(
+            configs.map { ($0.accountId, $0.probeConfig["claudeConfigDir"]) },
+            uniquingKeysWith: { first, _ in first }
+        ))
+    }
+
+    /// Records the login each account reads, and drops the reading of any
+    /// account that moved to another login or can no longer claim it.
+    private func applySources(configDirs: [String: String?]) {
+        let previous = accountSources
+        accountSources = configDirs
+        for (id, reading) in accountSnapshots {
+            let key = Self.chainKey(for: configDirs[id] ?? nil)
+            guard Self.chainKey(for: previous[id] ?? nil) == key,
+                  case .one(let owner) = claim(for: reading, on: key), owner == id else {
+                accountSnapshots[id] = nil
+                if accountRefreshStates[id] == .ready { accountRefreshStates[id] = .idle }
+                continue
+            }
+        }
         // Ensure the active account's snapshot is surfaced at the provider level.
-        snapshot = accountSnapshots[activeAccount.accountId]
+        snapshot = activeSnapshot
     }
 
     private func defaultAccount() -> ProviderAccount {
@@ -463,29 +769,22 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
         )
     }
 
-    /// Decides whether the fallback probe should run after the primary fails.
-    /// Rate-limit failures are an upstream per-token throttle: the CLI talks
-    /// to the same Anthropic backend, so the fallback can't help and would
-    /// just amplify the problem. Surface the rate-limit error immediately so
-    /// the backoff window does its job. All other failure modes (auth,
-    /// parse, network, etc.) still try the fallback — those can legitimately
-    /// be recovered by the alternate probe path.
-    private static func shouldAttemptFallback(after error: Error) -> Bool {
-        if case ProbeError.rateLimited = error { return false }
-        return true
+    /// A daily report is per identity, independent of the quota capture.
+    /// Two interactive ticks on the same profile share a pending scan.
+    private struct ScanKey: Hashable {
+        let source: String
+        let account: String
+        let email: String?
     }
 
-    /// Attaches the daily-usage report for interactive refreshes only.
-    /// Background refreshes (the menu-bar poll) skip the JSONL scan to stay cheap
-    /// — the menu-bar label never renders the daily report, and the dropdown that
-    /// does always refreshes interactively (issue #204).
-    private func report(for snapshot: UsageSnapshot, kind: RefreshKind) async -> UsageSnapshot {
-        switch kind {
-        case .interactive, .opening:
-            return await attachDailyReport(to: snapshot)
-        case .background:
-            return snapshot
-        }
+    @ObservationIgnored private var scans: [ScanKey: Task<UsageSnapshot, Never>] = [:]
+
+    private func enrich(_ reading: UsageSnapshot, key: ScanKey) async -> UsageSnapshot {
+        if let current = scans[key] { return await current.value }
+        let task = Task { await attachDailyReport(to: reading) }
+        scans[key] = task
+        defer { scans[key] = nil }
+        return await task.value
     }
 
     /// Attaches daily usage report to snapshot if analyzer is available.
@@ -495,18 +794,7 @@ public final class ClaudeProvider: AIProvider, MultiAccountProvider {
               !report.today.isEmpty || !report.previous.isEmpty else {
             return snapshot
         }
-        return UsageSnapshot(
-            providerId: snapshot.providerId,
-            quotas: snapshot.quotas,
-            capturedAt: snapshot.capturedAt,
-            accountEmail: snapshot.accountEmail,
-            accountOrganization: snapshot.accountOrganization,
-            loginMethod: snapshot.loginMethod,
-            accountTier: snapshot.accountTier,
-            costUsage: snapshot.costUsage,
-            bedrockUsage: snapshot.bedrockUsage,
-            dailyUsageReport: report
-        )
+        return snapshot.withDailyUsageReport(report)
     }
 
     private var cliFallbackEnabled: Bool {

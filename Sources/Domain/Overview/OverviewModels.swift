@@ -60,11 +60,6 @@ public enum OverviewWindowFilter: String, Sendable, CaseIterable, Identifiable {
 
 /// Row ordering for the dashboard.
 public enum OverviewSort: String, Sendable, CaseIterable, Identifiable {
-    /// The router's own ordering for the active profile (Ben 2026-10-03):
-    /// recommended provider first, then its alternatives in order, then
-    /// providers the router did not mention, then the excluded ones. Falls back
-    /// to worst-percentage when no `route_now` decision is available.
-    case priority
     /// Worst remaining percentage first ("ce qu'il me reste").
     case percentRemaining
     /// Soonest reset first, relative ("3d 4h"), unknown resets last.
@@ -75,62 +70,9 @@ public enum OverviewSort: String, Sendable, CaseIterable, Identifiable {
     /// French UI label (rawValue is the stable storage key).
     public var displayName: String {
         switch self {
-        case .priority: return "Priority"
         case .percentRemaining: return "% left"
         case .timeToReset: return "Reset"
         }
-    }
-}
-
-/// Router-derived ranking backing the Priority sort: the `route_now` decision
-/// for the active profile, translated to Cortex provider ids. Cortex NEVER
-/// invents this order — it is the router's (Contract B). Recommended provider
-/// ranks first, then alternatives in score order, then providers the router did
-/// not mention, then the excluded ones (exhausted / incompatible / reconnect).
-public struct PriorityRanking: Sendable, Equatable {
-    /// Cortex provider id → rank (lower = higher priority).
-    public let rankByProvider: [String: Int]
-    /// Provider ids the router explicitly excluded.
-    public let excluded: Set<String>
-    /// False when there is no usable decision → the caller keeps its fallback.
-    public let isAvailable: Bool
-
-    /// Ranks used for the two non-router buckets, kept strictly above the
-    /// recommendation/alternatives so ordering can never collide.
-    public static let unmentionedRank = 100
-    public static let excludedRank = 200
-
-    public init(routeNow: RouterRouteNow?, profile: RouterRouteNow.Profile) {
-        guard let rec = routeNow?.recommendation(for: profile) else {
-            rankByProvider = [:]
-            excluded = []
-            isAvailable = false
-            return
-        }
-        var ranks: [String: Int] = [:]
-        var excludedIds: Set<String> = []
-        if let id = RouterProviderIdMap.cortexId(forRouter: rec.provider) { ranks[id] = 0 }
-        var next = 1
-        for alt in rec.alternatives {
-            guard let id = RouterProviderIdMap.cortexId(forRouter: alt.provider) else { continue }
-            if ranks[id] == nil { ranks[id] = next; next += 1 }
-        }
-        for ex in rec.excluded {
-            if let id = RouterProviderIdMap.cortexId(forRouter: ex.provider) { excludedIds.insert(id) }
-        }
-        // A provider can only carry one verdict — a measured rank always wins.
-        excludedIds.subtract(ranks.keys)
-        rankByProvider = ranks
-        excluded = excludedIds
-        isAvailable = !ranks.isEmpty || !excludedIds.isEmpty
-    }
-
-    /// Rank for a Cortex provider id: recommended/alternatives < unmentioned <
-    /// excluded.
-    public func rank(forProvider providerId: String) -> Int {
-        if let rank = rankByProvider[providerId] { return rank }
-        if excluded.contains(providerId) { return Self.excludedRank }
-        return Self.unmentionedRank
     }
 }
 
@@ -154,6 +96,9 @@ public struct WindowSnapshot: Identifiable, Sendable, Hashable {
     /// signal. Rendered muted in the row; excluded from the health glyph and
     /// the "under 10%" alarm so a stale 0% never reads as a real exhaustion.
     public let isStale: Bool
+    /// True for the window that covers the whole account for a week, as opposed
+    /// to a model or feature limit that happens to last as long.
+    public let isAccountWeekly: Bool
 
     public init(
         id: String,
@@ -164,7 +109,8 @@ public struct WindowSnapshot: Identifiable, Sendable, Hashable {
         scope: WindowScope,
         isDollarBased: Bool = false,
         formattedDollarRemaining: String? = nil,
-        isStale: Bool = false
+        isStale: Bool = false,
+        isAccountWeekly: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -175,6 +121,7 @@ public struct WindowSnapshot: Identifiable, Sendable, Hashable {
         self.isDollarBased = isDollarBased
         self.formattedDollarRemaining = formattedDollarRemaining
         self.isStale = isStale
+        self.isAccountWeekly = isAccountWeekly
     }
 }
 
@@ -186,30 +133,19 @@ public struct ProviderSnapshot: Identifiable, Sendable, Hashable {
     public let providerName: String
     /// Account discriminator ("Default", "Admin"…) — nil for single-account providers.
     public let accountLabel: String?
-    /// Account email for multi-account disambiguation (Ben 2026-08-19: needed
+    /// Account email for multi-account disambiguation (needed
     /// to tell which Claude account was at 0% — "Default"/"Admin" labels are
     /// not enough when two profiles share the same provider).
     public let accountEmail: String?
     public let windows: [WindowSnapshot]
     public let isSyncing: Bool
     public let errorMessage: String?
-    /// Typed error class from the router snapshot (`nil` when none) — the row
-    /// maps it to a French label; the raw `errorMessage` stays in the tooltip.
-    public let errorClass: String?
     /// Typed authentication verdict for this account (`.unknown` when the
     /// provider does not report one) — drives the reconnect affordance.
     public let authState: AccountAuthState
     /// When the underlying reading was captured — preserved across retained
     /// (stale) readings so the age badge never resets on a failed refresh.
     public let capturedAt: Date?
-    public let resourceKind: String
-    public let billingMode: String
-    public let credentialState: String
-    public let resourceState: String
-    public let expiryState: String
-    public let resourceExpiresAt: Date?
-    public let expiryCandidates: [String]
-    public let forecast: RouterQuotaForecast?
 
     /// The worst window matching `filter` (drives sort key + headline %).
     public func worstWindow(matching filter: OverviewWindowFilter) -> WindowSnapshot? {
@@ -226,8 +162,8 @@ public struct ProviderSnapshot: Identifiable, Sendable, Hashable {
     /// never a reassuring `.healthy` — this API has no production callers today,
     /// so the fallback is honest to avoid trapping the next one (honest-states
     /// doctrine). A row that carries an `errorMessage` keeps `.depleted`: a
-    /// failed account is a real signal, not merely "no data", and that contract
-    /// is pinned by `RouterBackedProviderTests.overviewSurfacesMissingAccount`.
+    /// failed account is a real signal, not merely "no data"; that contract
+    /// is intentional.
     ///
     /// Stale windows are excluded exactly as `OverviewBuilder.fleetSummary` and
     /// the sort's `worstLiveWindow` exclude them — a days-old 0 % is a
@@ -251,18 +187,8 @@ public struct ProviderSnapshot: Identifiable, Sendable, Hashable {
         windows: [WindowSnapshot],
         isSyncing: Bool = false,
         errorMessage: String? = nil,
-        errorClass: String? = nil,
         authState: AccountAuthState = .unknown,
-        capturedAt: Date? = nil,
-        resourceKind: String = "rolling_quota",
-        billingMode: String = "prepaid_subscription",
-        credentialState: String = "unknown",
-        resourceState: String = "unknown",
-        expiryState: String = "unknown",
-        resourceExpiresAt: Date? = nil,
-        expiryCandidates: [String] = [],
-        resource: RouterProviderQuota? = nil,
-        forecast: RouterQuotaForecast? = nil
+        capturedAt: Date? = nil
     ) {
         self.id = id
         self.providerId = providerId
@@ -272,16 +198,7 @@ public struct ProviderSnapshot: Identifiable, Sendable, Hashable {
         self.windows = windows
         self.isSyncing = isSyncing
         self.errorMessage = errorMessage
-        self.errorClass = errorClass
         self.authState = authState
         self.capturedAt = capturedAt
-        self.resourceKind = resource?.resourceKind ?? resourceKind
-        self.billingMode = resource?.billingMode ?? billingMode
-        self.credentialState = resource?.credentialState ?? credentialState
-        self.resourceState = resource?.resourceState ?? resourceState
-        self.expiryState = resource?.expiryState ?? expiryState
-        self.resourceExpiresAt = resource?.resourceExpiresAt ?? resourceExpiresAt
-        self.expiryCandidates = resource?.expiryCandidates ?? expiryCandidates
-        self.forecast = resource?.forecast ?? forecast
     }
 }

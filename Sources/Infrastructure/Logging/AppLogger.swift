@@ -5,7 +5,7 @@ import OSLog
 ///
 /// This facade provides category-specific loggers that output to:
 /// 1. **OSLog** - For Console.app, live streaming, and development debugging
-/// 2. **File** - For user-accessible logs at ~/Library/Logs/Cortex/Cortex.log
+/// 2. **File** - For user-accessible logs at ~/Library/Logs/Comux/Comux.log
 ///
 /// ## Usage Examples
 ///
@@ -34,12 +34,12 @@ import OSLog
 ///
 /// **File logs (for users):**
 /// ```
-/// ~/Library/Logs/Cortex/Cortex.log
+/// ~/Library/Logs/Comux/Comux.log
 /// ```
 ///
 /// **OSLog (for developers):**
 /// ```bash
-/// log show --predicate 'subsystem == "fr.yoyaku.cortex"' --info --debug --last 1h
+/// log show --predicate 'subsystem == "app.comux.Comux"' --info --debug --last 1h
 /// ```
 public enum AppLog {
     /// Logger for quota monitoring operations
@@ -91,7 +91,7 @@ public struct CategoryLogger: Sendable {
     
     init(category: String) {
         self.category = category
-        let subsystem = Bundle.main.bundleIdentifier ?? "fr.yoyaku.cortex"
+        let subsystem = Bundle.main.bundleIdentifier ?? "app.comux.Comux"
         self.osLogger = Logger(subsystem: subsystem, category: category)
     }
     

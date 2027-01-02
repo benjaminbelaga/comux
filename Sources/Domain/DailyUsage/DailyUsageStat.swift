@@ -70,16 +70,9 @@ public struct DailyUsageStat: Sendable, Equatable {
         return formatter.string(from: totalCost as NSDecimalNumber) ?? "$\(totalCost)"
     }
 
-    /// Formatted token count (e.g., "19.5M", "1.2K", "500")
+    /// Formatted token count (e.g., "19.50M", "1.2k", "500")
     public var formattedTokens: String {
-        if totalTokens >= 1_000_000 {
-            let millions = Double(totalTokens) / 1_000_000.0
-            return String(format: "%.1fM", millions)
-        } else if totalTokens >= 1_000 {
-            let thousands = Double(totalTokens) / 1_000.0
-            return String(format: "%.1fK", thousands)
-        }
-        return "\(totalTokens)"
+        return CompactNumber.format(totalTokens)
     }
 
     /// Formatted working time (e.g., "22h 16m", "5m 30s")
@@ -148,25 +141,15 @@ public struct DailyUsageStat: Sendable, Equatable {
         return formatter.string(from: cachedSavings as NSDecimalNumber) ?? "$\(cachedSavings)"
     }
 
-    /// Formatted cache token count (e.g., "37.0M")
+    /// Formatted cache token count (e.g., "37.00M")
     public var formattedCacheTokens: String {
         let total = totalCacheTokens
-        if total >= 1_000_000 {
-            return String(format: "%.1fM", Double(total) / 1_000_000.0)
-        } else if total >= 1_000 {
-            return String(format: "%.1fK", Double(total) / 1_000.0)
-        }
-        return "\(total)"
+        return CompactNumber.format(total)
     }
 
-    /// Formatted total tokens including cache (e.g., "38.0M")
+    /// Formatted total tokens including cache (e.g., "38.00M")
     public var formattedTotalTokensWithCache: String {
         let total = totalTokensWithCache
-        if total >= 1_000_000 {
-            return String(format: "%.1fM", Double(total) / 1_000_000.0)
-        } else if total >= 1_000 {
-            return String(format: "%.1fK", Double(total) / 1_000.0)
-        }
-        return "\(total)"
+        return CompactNumber.format(total)
     }
 }

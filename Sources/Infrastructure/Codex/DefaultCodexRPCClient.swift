@@ -91,7 +91,7 @@ public final class DefaultCodexRPCClient: CodexRPCClient, @unchecked Sendable {
 
         // Initialize RPC connection
         _ = try await request(transport: activeTransport, method: "initialize", params: [
-            "clientInfo": ["name": "cortex", "version": "2.0.0"]
+            "clientInfo": ["name": "comux", "version": "2.0.0"]
         ])
         try sendNotification(transport: activeTransport, method: "initialized")
 
@@ -117,9 +117,29 @@ public final class DefaultCodexRPCClient: CodexRPCClient, @unchecked Sendable {
             return CodexRateLimitPool(name: value["limitName"] as? String ?? id,
                 primary: parseWindow(value["primary"]), secondary: parseWindow(value["secondary"]))
         }
+        // The named pool can omit the member cap while the account view carries it.
+        // Never import a monthly limit from an arbitrary model-specific pool.
+        let namedLimit = pools["codex"]?["individualLimit"]
+        let individual = (namedLimit is NSNull ? nil : namedLimit) ?? fallback?["individualLimit"]
         return CodexRateLimitsResponse(primary: parseWindow(primaryPool["primary"]),
             secondary: parseWindow(primaryPool["secondary"]), planType: primaryPool["planType"] as? String,
-            additionalPools: extra)
+            additionalPools: extra, individualMonthly: Self.monthlyLimit(individual))
+    }
+
+    private static func monthlyLimit(_ raw: Any?) -> CodexMonthlyLimit? {
+        // An unlimited member also reports 100% remaining. Require a real credit cap.
+        guard let value = raw as? [String: Any], value["unit"] as? String == "credit",
+              let limit = value["limit"] as? String, let cap = Double(limit), cap.isFinite, cap >= 0,
+              let remaining = value["remainingPercent"] as? NSNumber,
+              CFGetTypeID(remaining) != CFBooleanGetTypeID(),
+              (0...100).contains(remaining.doubleValue) else { return nil }
+        let epoch = value["resetsAt"] as? NSNumber
+        let date = epoch.flatMap { seconds -> Date? in
+            guard CFGetTypeID(seconds) != CFBooleanGetTypeID(),
+                  (1..<253402300800).contains(seconds.doubleValue) else { return nil }
+            return Date(timeIntervalSince1970: seconds.doubleValue)
+        }
+        return CodexMonthlyLimit(remainingPercent: remaining.doubleValue, resetsAt: date)
     }
 
     // MARK: - TTY Fallback

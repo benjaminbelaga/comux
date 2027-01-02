@@ -13,7 +13,7 @@ struct HonestStatesTests {
     @Test("Email masking keeps one character per side plus the TLD")
     func maskingBasicShapes() {
         #expect(IdentityMasking.mask("personal@example.com") == "p***@e***.com")
-        #expect(IdentityMasking.mask("benjaminbelaga@gmail.com") == "b***@g***.com")
+        #expect(IdentityMasking.mask("jane.doe@example.com") == "j***@e***.com")
         // Multi-label domains keep only the last label (the registry TLD) —
         // masking MORE is always the safe direction, never less.
         #expect(IdentityMasking.mask("a.b@sub.domain.co.uk") == "a***@s***.uk")
@@ -21,8 +21,8 @@ struct HonestStatesTests {
 
     @Test("Non-identities surface unchanged — masking never corrupts a path")
     func maskingPassthrough() {
-        #expect(IdentityMasking.mask("/Users/ben/.claude-accounts/web")
-            == "/Users/ben/.claude-accounts/web")
+        #expect(IdentityMasking.mask("/Users/alex/.claude-accounts/web")
+            == "/Users/alex/.claude-accounts/web")
         #expect(IdentityMasking.mask("WORK") == "WORK")
         #expect(IdentityMasking.mask(nil) == nil)
         #expect(IdentityMasking.mask("no-at-sign") == "no-at-sign")

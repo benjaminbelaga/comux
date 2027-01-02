@@ -7,7 +7,7 @@ public enum ClaudeProfileLocation {
         guard let path, !path.isEmpty else { return nil }
         let expanded = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path
         let defaultDirectory = URL(fileURLWithPath: home).appendingPathComponent(".claude").path
-        // Older Cortex stored the HOME parent for the default profile.
+        // Older Comux stored the HOME parent for the default profile.
         return expanded == home || expanded == defaultDirectory ? nil : expanded
     }
 

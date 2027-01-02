@@ -467,4 +467,29 @@ struct ClaudeCredentialLoaderTests {
         // So needsRefresh itself stays true, but the probe won't attempt refresh.
         #expect(loader.needsRefresh(oauth) == true)
     }
+
+    // MARK: - A Keychain that is not read
+
+    @Test
+    func `a keychain that refuses or does not answer is unread, not empty`() throws {
+        let tempDir = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        // Stands for `/usr/bin/security`.
+        func loader(_ script: String, timeout: TimeInterval = 30) throws -> ClaudeCredentialLoader {
+            let tool = tempDir.appendingPathComponent("security")
+            try "#!/bin/sh\n\(script)\n".write(to: tool, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+            return ClaudeCredentialLoader(homeDirectory: tempDir.path, environment: [:],
+                                          keychainTool: tool.path, keychainTimeout: timeout)
+        }
+
+        // 44: the item does not exist.
+        let none = try loader("exit 44").readCredentials()
+        #expect(none == nil)
+        #expect(throws: ProbeError.self) { try loader("exit 51").readCredentials() }
+        let started = Date()
+        #expect(throws: ProbeError.self) { try loader("exec sleep 30", timeout: 0.2).readCredentials() }
+        #expect(Date().timeIntervalSince(started) < 20)
+        #expect(try loader("exit 51").loadCredentials() == nil)
+    }
 }

@@ -135,52 +135,29 @@ struct OpenCodeCredentialLoaderTests {
         #expect(loader.loadAPIKey() == nil)
     }
 
-    // MARK: - Pool (failover SSOT)
-
-    /// Writes `<home>/.config/opencode/failover-ssot.json` with slot→label mapping.
-    private func writeSsot(home: URL, slots: [String] = ["opencode-go", "opencode"]) throws {
-        let dir = home.appendingPathComponent(".config/opencode", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let accounts = slots.enumerated().map { i, slot in
-            ["slot": slot, "label": "compte \(i + 1)", "workspace": "wrk_test\(i)"]
-        }
-        let ssot: [String: Any] = ["version": 1, "tier1": ["slots": slots, "accounts": accounts]]
-        let data = try JSONSerialization.data(withJSONObject: ssot)
-        try data.write(to: dir.appendingPathComponent("failover-ssot.json"))
-    }
+    // MARK: - Several keys
 
     @Test
-    func `loadPool returns SSOT-labeled entries in slot order`() throws {
+    func `loadPool labels two distinct keys and keeps one of two equal keys`() throws {
         let home = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }
-        try writeAuthFile(dataDirectory: home.appendingPathComponent(".local/share"), json: [
+        let data = home.appendingPathComponent(".local/share")
+        try writeAuthFile(dataDirectory: data, json: [
             "opencode": ["type": "api", "key": "key-B"],
             "opencode-go": ["type": "api", "key": "key-A"],
         ])
-        try writeSsot(home: home)
-
         let loader = OpenCodeCredentialLoader(homeDirectory: home.path, environment: [:])
-        let pool = loader.loadPool()
 
-        #expect(pool.map(\.slot) == ["opencode-go", "opencode"])
-        #expect(pool.map(\.label) == ["compte 1", "compte 2"])
-        #expect(pool.map(\.key) == ["key-A", "key-B"])
-        #expect(loader.loadAPIKey() == "key-A")
-    }
+        #expect(loader.loadPool().map(\.slot) == ["opencode-go", "opencode"])
+        #expect(loader.loadPool().map(\.label) == ["Account 1", "Account 2"])
+        #expect(loader.loadPool().map(\.key) == ["key-A", "key-B"])
 
-    @Test
-    func `loadPool falls back to positional labels without SSOT`() throws {
-        let home = try makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: home) }
-        try writeAuthFile(dataDirectory: home.appendingPathComponent(".local/share"), json: [
+        try writeAuthFile(dataDirectory: data, json: [
+            "opencode": ["type": "api", "key": "key-A"],
             "opencode-go": ["type": "api", "key": "key-A"],
-            "opencode": ["type": "api", "key": "key-B"],
         ])
-
-        let loader = OpenCodeCredentialLoader(homeDirectory: home.path, environment: [:])
-        let pool = loader.loadPool()
-
-        #expect(pool.map(\.label) == ["compte 1", "compte 2"])
+        #expect(loader.loadPool().map(\.slot) == ["opencode-go"])
+        #expect(loader.loadPool().first?.label == nil)
     }
 
     @Test

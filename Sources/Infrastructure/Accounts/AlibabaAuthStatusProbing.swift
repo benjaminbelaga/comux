@@ -19,7 +19,7 @@ public protocol AlibabaAuthStatusProbing: Sendable {
 /// non-zero exit / parse failure / cancellation.
 ///
 /// `bl` is a Node CLI shipped as a launcher script; a cold start measures
-/// ~15 s on Ben's Mac, so the deadline is generous but bounded (the console
+/// ~15 s on a test Mac, so the deadline is generous but bounded (the console
 /// call path learned the same lesson — see the Alibaba quota rail).
 public struct AlibabaAuthStatusCLIProbe: AlibabaAuthStatusProbing {
     public let binary: String

@@ -5,16 +5,14 @@ public extension QuotaMonitor {
         providers: any AIProviderRepository,
         alerter: (any QuotaAlerter)? = nil,
         powerStateProvider: (any PowerStateProvider)? = SystemPowerStateProvider(),
-        providerFactory: ProviderFactory? = nil,
-        cortexExporter: (any CortexAccountsExporting)? = nil
+        providerFactory: ProviderFactory? = nil
     ) {
         self.init(
             providers: providers,
             alerter: alerter,
             clock: SystemClock(),
             powerStateProvider: powerStateProvider,
-            providerFactory: providerFactory,
-            cortexExporter: cortexExporter
+            providerFactory: providerFactory
         )
     }
 }

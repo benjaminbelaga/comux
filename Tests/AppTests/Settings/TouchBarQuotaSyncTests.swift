@@ -3,7 +3,7 @@ import Foundation
 import AppKit
 import Domain
 import Infrastructure
-@testable import Cortex
+@testable import Comux
 
 @Suite @MainActor
 struct TouchBarQuotaSyncTests {

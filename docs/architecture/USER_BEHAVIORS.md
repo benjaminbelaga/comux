@@ -1,6 +1,6 @@
 # User Behaviors Catalog
 
-All observable user-facing behaviors in Cortex, organized by feature area.
+All observable user-facing behaviors in Comux, organized by feature area.
 This catalog drives the **Outside-In (Double Loop)** test strategy:
 
 - **Outer loop (BDD)**: Each behavior → Given/When/Then acceptance scenarios
@@ -530,47 +530,6 @@ Scenario: No config and no env var
 
 ---
 
-## Bedrock Configuration
-
-| # | Behavior |
-|---|----------|
-| 43 | User sets AWS profile → probe authenticates with that SSO profile |
-| 44 | User sets regions → probe queries CloudWatch across those regions |
-| 45 | User sets daily budget → shows budget progress bar |
-
-### BDD Scenarios
-
-**#43 — AWS profile authentication**
-```
-Scenario: SSO profile configured
-  Given the user sets AWS profile to "my-sso-profile"
-  When Bedrock probe authenticates
-  Then it uses SSOAWSCredentialIdentityResolver with "my-sso-profile"
-```
-
-**#44 — Multi-region monitoring**
-```
-Scenario: Multiple regions
-  Given the user sets regions to "us-east-1, us-west-2"
-  When the probe queries CloudWatch
-  Then it fetches metrics from both regions
-    And aggregates costs and tokens
-```
-
-**#45 — Daily budget tracking**
-```
-Scenario: Budget configured
-  Given the user sets daily budget to $50
-    And today's usage is $35
-  When the quota is displayed
-  Then the budget progress shows 70% used
-```
-
-### Inner TDD Tests (existing)
-- `BedrockUsageProbeTests.*`
-
----
-
 ## Provider Enable/Disable
 
 | # | Behavior |
@@ -647,28 +606,6 @@ Scenario: Christmas auto-enable
 
 ---
 
-## Updates
-
-| # | Behavior |
-|---|----------|
-| 52 | App checks for updates when menu opens |
-| 53 | User toggles beta channel → receives pre-release updates |
-| 54 | User clicks manual check → shows available version or "up to date" |
-
-### BDD Scenarios
-
-**#53 — Beta channel**
-```
-Scenario: Opt into beta updates
-  Given the user enables "Receive beta updates"
-  When Sparkle checks for updates
-  Then it includes pre-release versions in the appcast
-```
-
-### Inner TDD Tests (existing)
-- Update channel handling tests (17 scenarios per CHANGELOG)
-
----
 
 ## Coverage Summary
 
@@ -684,8 +621,5 @@ Scenario: Opt into beta updates
 | Codex Config | 33–34 | 2 | Strong (API + Credential tests) |
 | Copilot Config | 35–40 | 5 | Moderate (ProbeTests + ProviderTests) |
 | Z.ai Config | 41–42 | 4 | Strong (Probe + EnvVar + Provider tests) |
-| Bedrock Config | 43–45 | 3 | Partial (ProbeTests only) |
 | Provider Enable | 46–48 | 4 | Strong (MonitorTests + SettingsTests) |
 | Themes | 49–51 | 2 | Weak (no dedicated theme tests) |
-| Updates | 52–54 | 1 | Moderate (channel tests) |
-| **Total** | **54** | **50** | |

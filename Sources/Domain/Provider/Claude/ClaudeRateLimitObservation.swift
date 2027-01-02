@@ -1,7 +1,7 @@
 import Foundation
 
 /// A passive observation of Claude's rate-limit state, posted by the
-/// `cortex-statusline.sh` shim that wraps `~/.claude/settings.json`'s
+/// `comux-app-statusline.sh` shim that wraps `~/.claude/settings.json`'s
 /// `statusLine.command`.
 ///
 /// The shim relays the Claude statusline JSON payload verbatim; this struct
@@ -16,7 +16,7 @@ public struct ClaudeRateLimitObservation: Sendable, Equatable {
 
     /// When the shim captured the payload — read from the payload's
     /// `timestamp` field, not the receiver clock, so clock skew between
-    /// the Claude process and Cortex doesn't shift the row's age.
+    /// the Claude process and Comux doesn't shift the row's age.
     public let capturedAt: Date
 
     /// The model identifier from the payload, when present.
@@ -119,7 +119,7 @@ public struct ClaudeRateLimitObservation: Sendable, Equatable {
         // Statuslines from older Claude builds may not carry `timestamp`;
         // surface as "no data" rather than throwing on every legacy shell.
         guard let timestampRaw = root["timestamp"] as? String else { return nil }
-        guard let capturedAt = ISO8601DateFormatter.cortex.parse(timestampRaw) else {
+        guard let capturedAt = ISO8601DateFormatter.comux.parse(timestampRaw) else {
             throw ParseError.invalidTimestamp(timestampRaw)
         }
 
@@ -150,7 +150,7 @@ public struct ClaudeRateLimitObservation: Sendable, Equatable {
                 let resetText: String?
                 if let raw = entry["resets_at"] as? String {
                     resetText = raw
-                    resetsAt = ISO8601DateFormatter.cortex.parse(raw)
+                    resetsAt = ISO8601DateFormatter.comux.parse(raw)
                 } else {
                     resetText = nil
                     resetsAt = nil
@@ -180,7 +180,7 @@ extension ISO8601DateFormatter {
     /// `2026-09-16T18:00:00.123Z` shapes the Claude statusline may emit.
     /// Built once and shared so the same tolerance applies to both the
     /// payload timestamp and per-window `resets_at` parsing.
-    nonisolated(unsafe) static let cortex: ISO8601DateFormatter = {
+    nonisolated(unsafe) static let comux: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f

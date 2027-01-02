@@ -1,6 +1,5 @@
 import SwiftUI
 import Domain
-import Matrix
 
 /// The notch's contents: two lanes flanking the physical cutout when collapsed,
 /// a panel underneath when expanded.
@@ -96,7 +95,7 @@ struct NotchRootView: View {
             }
         case .agentsWorking(let session):
             NotchLane {
-                DotmSquare3(size: 15, color: .blue)
+                PulseGrid(size: 15, color: .blue)
                 NotchLabel(session.repoName)
             }
         case .awaitingInput:
@@ -156,7 +155,7 @@ struct NotchRootView: View {
         case .quotaThreshold(let quota), .quotaGlance(let quota):
             NotchLane {
                 if state.content.isRefreshing {
-                    DotmSquare3(size: 12, color: quotaColor(quota))
+                    PulseGrid(size: 12, color: quotaColor(quota))
                 } else {
                     QuotaBar(percentRemaining: quota.percentRemaining, color: quotaColor(quota))
                 }
@@ -183,7 +182,7 @@ struct NotchRootView: View {
                     .fixedSize()
 
                 if state.content.isRefreshing {
-                    DotmSquare3(size: 11, color: quotaColor(quota))
+                    PulseGrid(size: 11, color: quotaColor(quota))
                 } else {
                     QuotaBar(percentRemaining: quota.percentRemaining, color: quotaColor(quota))
                 }

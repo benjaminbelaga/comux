@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Refuse to let a credential reach the public Cortex repository.
+# Refuse to let a credential reach the public Comux repository.
 #
 # Runs gitleaks (https://github.com/gitleaks/gitleaks) with the repository's
 # .gitleaks.toml over a commit range, and exits non-zero on any finding. One
-# scanner, three callers, so they cannot drift:
+# scanner for every caller, so they cannot drift:
 #
-#   scripts/publish-to-cortex.sh   the staging branch, cortex/main..HEAD
-#   .git/hooks/pre-push            every ref about to be pushed (install with
-#                                  scripts/install-git-hooks.sh)
-#   .github/workflows/tests.yml    the whole history, --all
+#   .git/hooks/pre-push   every ref about to be pushed (install with
+#                         scripts/install-git-hooks.sh)
+#   scripts/release.sh    before a release build
 #
 # Usage:
 #   scripts/secret-scan.sh [<git log args...>]

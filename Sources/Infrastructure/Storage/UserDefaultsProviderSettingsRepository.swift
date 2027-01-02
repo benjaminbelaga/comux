@@ -1,10 +1,9 @@
 import Foundation
 import Domain
 
-/// Legacy/test UserDefaults implementation of provider settings protocols.
-/// Production app persistence uses `JSONSettingsRepository`; this implementation
-/// supports legacy migration and isolated tests with injected UserDefaults suites.
-public final class UserDefaultsProviderSettingsRepository: ZaiSettingsRepository, CopilotSettingsRepository, BedrockSettingsRepository, ClaudeSettingsRepository, CodexSettingsRepository, KimiSettingsRepository, MiniMaxSettingsRepository, DeepSeekSettingsRepository, AlibabaSettingsRepository, VercelSettingsRepository, HookSettingsRepository, @unchecked Sendable {
+/// UserDefaults implementation of the provider settings protocols, used by tests
+/// with injected suites. The app persists through `JSONSettingsRepository`.
+public final class UserDefaultsProviderSettingsRepository: ZaiSettingsRepository, CopilotSettingsRepository, ClaudeSettingsRepository, CodexSettingsRepository, KimiSettingsRepository, DeepSeekSettingsRepository, AlibabaSettingsRepository, VercelSettingsRepository, HookSettingsRepository, @unchecked Sendable {
     /// Shared singleton instance
     public static let shared = UserDefaultsProviderSettingsRepository()
 
@@ -12,13 +11,8 @@ public final class UserDefaultsProviderSettingsRepository: ZaiSettingsRepository
     private let userDefaults: UserDefaults
     private let secureCredentials: any CredentialRepository
 
-    private var vercelCredentials: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: userDefaults,
-            secureKey: CredentialKey.vercelApiKey,
-            legacyKey: Keys.vercelApiKey
-        )
+    private var vercelCredentials: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.vercelApiKey)
     }
 
     /// Creates a repository with settings in UserDefaults and secrets in Keychain.
@@ -253,78 +247,6 @@ public final class UserDefaultsProviderSettingsRepository: ZaiSettingsRepository
         userDefaults.set(mode.rawValue, forKey: Keys.kimiProbeMode)
     }
 
-    // MARK: - BedrockSettingsRepository
-
-    public func awsProfileName() -> String {
-        userDefaults.string(forKey: Keys.awsProfileName) ?? ""
-    }
-
-    public func setAWSProfileName(_ name: String) {
-        userDefaults.set(name, forKey: Keys.awsProfileName)
-    }
-
-    public func bedrockRegions() -> [String] {
-        userDefaults.stringArray(forKey: Keys.bedrockRegions) ?? ["us-east-1"]
-    }
-
-    public func setBedrockRegions(_ regions: [String]) {
-        userDefaults.set(regions, forKey: Keys.bedrockRegions)
-    }
-
-    public func bedrockDailyBudget() -> Decimal? {
-        guard let doubleValue = userDefaults.object(forKey: Keys.bedrockDailyBudget) as? Double else {
-            return nil
-        }
-        return Decimal(doubleValue)
-    }
-
-    public func setBedrockDailyBudget(_ amount: Decimal?) {
-        if let amount {
-            userDefaults.set(NSDecimalNumber(decimal: amount).doubleValue, forKey: Keys.bedrockDailyBudget)
-        } else {
-            userDefaults.removeObject(forKey: Keys.bedrockDailyBudget)
-        }
-    }
-
-    // MARK: - MiniMaxSettingsRepository
-
-    public func minimaxRegion() -> MiniMaxRegion {
-        // Legacy compatibility: key absent means user upgraded from pre-region version,
-        // which only supported china (minimaxi.com). (兼容旧版：无 key 则默认中国区)
-        guard let rawValue = userDefaults.string(forKey: Keys.minimaxRegion) else {
-            return .china
-        }
-        return MiniMaxRegion(rawValue: rawValue) ?? .china
-    }
-
-    public func setMinimaxRegion(_ region: MiniMaxRegion) {
-        userDefaults.set(region.rawValue, forKey: Keys.minimaxRegion)
-    }
-
-    public func minimaxAuthEnvVar() -> String {
-        userDefaults.string(forKey: Keys.minimaxiAuthEnvVar) ?? ""
-    }
-
-    public func setMinimaxAuthEnvVar(_ envVar: String) {
-        userDefaults.set(envVar, forKey: Keys.minimaxiAuthEnvVar)
-    }
-
-    public func saveMinimaxApiKey(_ key: String) {
-        userDefaults.set(key, forKey: Keys.minimaxiApiKey)
-    }
-
-    public func getMinimaxApiKey() -> String? {
-        userDefaults.string(forKey: Keys.minimaxiApiKey)
-    }
-
-    public func deleteMinimaxApiKey() {
-        userDefaults.removeObject(forKey: Keys.minimaxiApiKey)
-    }
-
-    public func hasMinimaxApiKey() -> Bool {
-        userDefaults.object(forKey: Keys.minimaxiApiKey) != nil
-    }
-
     // MARK: - DeepSeekSettingsRepository
 
     public func deepseekAuthEnvVar() -> String {
@@ -474,26 +396,21 @@ public final class UserDefaultsProviderSettingsRepository: ZaiSettingsRepository
         static let copilotLastUsagePeriodYear = "providerConfig.copilotLastUsagePeriodYear"
         // Bedrock settings
         static let awsProfileName = "providerConfig.awsProfileName"
-        static let bedrockRegions = "providerConfig.bedrockRegions"
-        static let bedrockDailyBudget = "providerConfig.bedrockDailyBudget"
         // MiniMax settings (key strings kept for backward compatibility 保持向后兼容)
-        static let minimaxRegion = "providerConfig.minimaxRegion"
-        static let minimaxiAuthEnvVar = "providerConfig.minimaxiAuthEnvVar"
-        static let minimaxiApiKey = "com.claudebar.credentials.minimaxi-api-key"
         // DeepSeek settings
         static let deepseekAuthEnvVar = "providerConfig.deepseekAuthEnvVar"
-        static let deepseekApiKey = "com.claudebar.credentials.deepseek-api-key"
+        static let deepseekApiKey = "app.comux.Comux.credentials.deepseek-api-key"
         // Vercel AI Gateway settings
         static let vercelAuthEnvVar = "providerConfig.vercelAuthEnvVar"
-        static let vercelApiKey = "com.claudebar.credentials.vercel-api-key"
+        static let vercelApiKey = "app.comux.Comux.credentials.vercel-api-key"
         // Alibaba settings
         static let alibabaRegion = "providerConfig.alibabaRegion"
         static let alibabaCookieSource = "providerConfig.alibabaCookieSource"
-        static let alibabaManualCookie = "com.claudebar.credentials.alibaba-manual-cookie"
-        static let alibabaApiKey = "com.claudebar.credentials.alibaba-api-key"
-        // Credentials (kept compatible with old UserDefaultsCredentialRepository keys)
-        static let githubToken = "com.claudebar.credentials.github-copilot-token"
-        static let githubUsername = "com.claudebar.credentials.github-username"
+        static let alibabaManualCookie = "app.comux.Comux.credentials.alibaba-manual-cookie"
+        static let alibabaApiKey = "app.comux.Comux.credentials.alibaba-api-key"
+        // Credentials
+        static let githubToken = "app.comux.Comux.credentials.github-copilot-token"
+        static let githubUsername = "app.comux.Comux.credentials.github-username"
     }
 
     /// Generates the UserDefaults key for a provider's enabled state

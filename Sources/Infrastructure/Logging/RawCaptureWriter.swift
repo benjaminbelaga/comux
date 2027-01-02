@@ -1,9 +1,10 @@
 import Foundation
+import Domain
 
 /// Dumps raw probe payloads to disk when a parse fails, so the exact bytes
 /// that broke the parser can be inspected after the fact.
 ///
-/// Captures land in `~/Library/Application Support/Cortex/Diagnostics/`
+/// Captures land in `~/Library/Application Support/Comux/Diagnostics/`
 /// as `<kind>-<ISO timestamp>.txt` (colons replaced so the name is
 /// filesystem-safe). Only the newest `keepLast` captures per kind are kept —
 /// this is a diagnostic ring buffer, not a log. Use sparingly: one file per
@@ -11,10 +12,7 @@ import Foundation
 public enum RawCaptureWriter {
 
     static var diagnosticsDirectory: URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return appSupport
-            .appendingPathComponent("Cortex", isDirectory: true)
+        ComuxIdentity.dataDirectory()
             .appendingPathComponent("Diagnostics", isDirectory: true)
     }
 
