@@ -2,8 +2,7 @@ cask "comux" do
   version "@VERSION@"
   sha256 "@SHA256@"
 
-  url "https://github.com/benjaminbelaga/comux/releases/download/v#{version}/Comux-#{version}.dmg",
-      verified: "github.com/benjaminbelaga/comux/"
+  url "https://github.com/benjaminbelaga/comux/releases/download/v#{version}/Comux-#{version}.dmg"
   name "Comux"
   desc "Menu bar app showing AI coding assistant usage quotas"
   homepage "https://comux.app/"
