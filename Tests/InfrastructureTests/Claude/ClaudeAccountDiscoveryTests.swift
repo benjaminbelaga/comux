@@ -62,6 +62,21 @@ struct ClaudeAccountDiscoveryTests {
         #expect(validator.calls == [])
     }
 
+    @Test("reads the account even when a warning is printed around it", arguments: [
+        #"{"loggedIn": true, "email": "alice@example.com"}"#,
+        "shell-init: error retrieving current directory\r\n{\"loggedIn\": true, \"email\": \"alice@example.com\"}\r\n",
+        "warning {old option}\r\n{\r\n  \"loggedIn\": true,\r\n  \"email\": \"alice@example.com\"\r\n}\r\nA new version is available\r\n",
+    ])
+    func accountAmongWarnings(output: String) {
+        #expect(ClaudeCLIAccountStatusValidator.account(in: output)
+            == ClaudeAuthenticatedAccount(loggedIn: true, email: "alice@example.com"))
+    }
+
+    @Test("an answer without an account stays without an account", arguments: ["", "not logged in", "}{", "{}"])
+    func noAccount(output: String) {
+        #expect(ClaudeCLIAccountStatusValidator.account(in: output) == nil)
+    }
+
     @Test("asks for the default login without CLAUDE_CONFIG_DIR, and for the others with it")
     func environmentOfEachLogin() {
         let home = "/Users/example"
