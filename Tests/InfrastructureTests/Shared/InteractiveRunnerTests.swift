@@ -28,6 +28,24 @@ struct InteractiveRunnerTests {
     }
 
     @Test
+    func `a folder of the current directory is never taken for the tool`() throws {
+        let fm = FileManager.default
+        let folder = try #require(
+            fm.contentsOfDirectory(atPath: fm.currentDirectoryPath).first { name in
+                var isDirectory: ObjCBool = false
+                return fm.fileExists(atPath: name, isDirectory: &isDirectory) && isDirectory.boolValue
+                    && fm.isExecutableFile(atPath: name) && BinaryLocator.which(name) == nil
+            }
+        )
+        do {
+            _ = try InteractiveRunner().run(binary: folder, input: "")
+            Issue.record("the folder was run")
+        } catch InteractiveRunner.RunError.binaryNotFound(let name) {
+            #expect(name == folder)
+        }
+    }
+
+    @Test
     func `Options defaults environmentExclusions to empty`() {
         let options = InteractiveRunner.Options()
         #expect(options.environmentExclusions.isEmpty)
