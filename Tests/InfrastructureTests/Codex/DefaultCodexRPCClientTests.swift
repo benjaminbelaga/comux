@@ -7,6 +7,47 @@ import Mockable
 @Suite
 struct DefaultCodexRPCClientTests {
 
+    @Test func exhaustedMonthlyCapWithoutRollingWindows() throws {
+        let limits = try DefaultCodexRPCClient().parseRateLimits(["rateLimits": [
+            "planType": "business", "primary": NSNull(), "secondary": NSNull(),
+            "individualLimit": ["unit": "credit", "limit": "14000", "remainingPercent": 0, "resetsAt": 1799971200]
+        ]])
+        let snapshot = try CodexUsageProbe.mapRateLimitsToSnapshot(limits)
+        #expect(snapshot.quotas.count == 1)
+        let quota = try #require(snapshot.quotas.first)
+        #expect(quota.quotaType == .timeLimit("Monthly"))
+        #expect(quota.percentRemaining == 0)
+        #expect(quota.resetsAt == Date(timeIntervalSince1970: 1799971200))
+    }
+
+    @Test func namedWindowsAndMonthlyCapStayIndependent() throws {
+        let client = DefaultCodexRPCClient()
+        let pool = ["primary": ["usedPercent": 24, "windowDurationMins": 300]]
+        let cap: [String: Any] = ["unit": "credit", "limit": "1000", "remainingPercent": 75.5]
+        let limits = try client.parseRateLimits(["rateLimitsByLimitId": ["codex": pool],
+                                                "rateLimits": ["individualLimit": cap]])
+        let snapshot = try CodexUsageProbe.mapRateLimitsToSnapshot(limits)
+        #expect(snapshot.quotas.map { $0.quotaType } == [.session, .timeLimit("Monthly")])
+        #expect(snapshot.quotas.map { $0.percentRemaining } == [76, 75.5])
+        #expect(limits.individualMonthly?.resetsAt == nil)
+        let emptyPool: [String: Any] = ["individualLimit": NSNull()]
+        let fromAccount = try client.parseRateLimits(["rateLimitsByLimitId": ["codex": emptyPool],
+                                                     "rateLimits": ["individualLimit": cap]])
+        #expect(fromAccount.individualMonthly?.remainingPercent == 75.5)
+        var unlimited = cap
+        unlimited["limit"] = "unlimited"
+        let explicit = try client.parseRateLimits(["rateLimitsByLimitId": ["codex": ["individualLimit": unlimited]],
+                                                  "rateLimits": ["individualLimit": cap]])
+        #expect(explicit.individualMonthly == nil)
+        for (key, value) in [("limit", "unlimited" as Any), ("remainingPercent", true),
+                             ("remainingPercent", 101), ("remainingPercent", -1), ("unit", "tokens")] {
+            var invalid = cap
+            invalid[key] = value
+            let result = try client.parseRateLimits(["rateLimits": ["individualLimit": invalid]])
+            #expect(result.individualMonthly == nil)
+        }
+    }
+
     @Test func readsCurrentPoolsAndPreservesWindowDuration() throws {
         let client = DefaultCodexRPCClient()
         let result: [String: Any] = ["rateLimits": ["primary": ["usedPercent": 99]],

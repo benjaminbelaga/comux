@@ -3,11 +3,10 @@ import Foundation
 @testable import Infrastructure
 @testable import Domain
 
-/// Pins `CommandCodeSessionSource` : classification d'activité (jamais
-/// « fermée »), dédup par id natif, filiation (`parentSessionId`) signalée,
-/// ligne illégale sautée sans tuer le lot, et un répertoire absent rapporté —
-/// jamais un faux zéro. Fixtures synthétiques en dossier temporaire : aucune
-/// donnée vivante de Ben n'est approchée.
+/// Pins `CommandCodeSessionSource`: activity classification (never "closed"),
+/// dedup by native id, lineage (`parentSessionId`) reported, a broken line skipped
+/// without killing the batch, and a missing folder reported. Synthetic fixtures in
+/// a temporary folder: no live data is touched.
 @Suite("Command Code session source")
 struct CommandCodeSessionSourceTests {
 
@@ -20,8 +19,8 @@ struct CommandCodeSessionSourceTests {
         return url
     }
 
-    /// Écrit un transcript minimal : en-tête `type:session` (cwd) + un tour
-    /// assistant portant le modèle observé.
+    /// Writes a minimal transcript: a `type:session` header (cwd) and one assistant
+    /// turn carrying the observed model.
     @discardableResult
     private func writeTranscript(
         in directory: URL,
@@ -70,7 +69,7 @@ struct CommandCodeSessionSourceTests {
 
     // MARK: - Tests
 
-    @Test("Une activité fraîche est « en travail », une heure plus tôt « récente », plus ancienne « inconnue »")
+    @Test("Fresh activity is working, an hour old is recent, older is unknown")
     func activityClassification() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -98,7 +97,7 @@ struct CommandCodeSessionSourceTests {
         #expect(report.observations.count == 3)
         #expect(report.observations.first { $0.id == "ses_fresh" }?.activity == .working)
         #expect(report.observations.first { $0.id == "ses_old" }?.activity == .recent)
-        // Trop ancien pour prouver quoi que ce soit : jamais « fermée ».
+        // Too old to prove anything: never "closed".
         #expect(report.observations.first { $0.id == "ses_stale" }?.activity == .unknown)
         let freshObservation = try #require(report.observations.first { $0.id == "ses_fresh" })
         #expect(freshObservation.title == "En cours")
@@ -106,7 +105,7 @@ struct CommandCodeSessionSourceTests {
         #expect(freshObservation.model == "deepseek/deepseek-v4-flash")
     }
 
-    @Test("Une même session vue dans deux dossiers n'est comptée qu'une fois")
+    @Test("A session seen in two folders is counted once")
     func deduplicationByNativeId() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -126,7 +125,7 @@ struct CommandCodeSessionSourceTests {
         #expect(report.observations.first?.id == "ses_dup")
     }
 
-    @Test("Une session dérivée (parentSessionId) est signalée comme sous-session")
+    @Test("A forked session (parentSessionId) is reported as a sub-session")
     func subagentFlag() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -135,7 +134,7 @@ struct CommandCodeSessionSourceTests {
         try writeTranscript(in: project, id: "ses_parent")
         try writeMeta(in: project, id: "ses_parent", title: "Session principale")
         try writeTranscript(in: project, id: "ses_child")
-        try writeMeta(in: project, id: "ses_child", title: "Session dérivée", parentId: "ses_parent")
+        try writeMeta(in: project, id: "ses_child", title: "Forked session", parentId: "ses_parent")
 
         let source = CommandCodeSessionSource(
             projectsDirectory: root.path,
@@ -150,7 +149,7 @@ struct CommandCodeSessionSourceTests {
         #expect(SessionCounts.from(report.observations).subagents == 1)
     }
 
-    @Test("Un traceur vivant (PID vérifié) marque la session « ouverte » ; un PID mort ne le fait pas")
+    @Test("A live tracker marks the session open; a dead PID does not")
     func livenessTracker() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -178,11 +177,11 @@ struct CommandCodeSessionSourceTests {
             processAlive: { _ in false }
         )
         let deadReport = await dead.collect(limit: 50, now: Date())
-        // PID mort : pas d'état « ouvert » inventé — on retombe sur mtime.
+        // Dead PID: no invented "open" state, fall back to mtime.
         #expect(deadReport.observations.first?.activity != .open)
     }
 
-    @Test("Une ligne illégale est sautée sans faire tomber le lot")
+    @Test("A broken line is skipped without failing the batch")
     func malformedRecordIsSkipped() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -190,17 +189,16 @@ struct CommandCodeSessionSourceTests {
 
         try writeTranscript(in: project, id: "ses_good")
 
-        // En-tête valide puis une ligne illégale puis un tour valide : la
-        // session reste lisible.
+        // A valid header, a broken line, then a valid turn: the session stays readable.
         let mixed = """
             {"type":"session","version":3,"id":"ses_mixed","timestamp":"2026-09-20T12:00:00.000Z","cwd":"/Users/test/mixed"}
-            ceci n'est pas du JSON
+            this is not JSON
             {"type":"message","id":"m1","message":{"role":"assistant"},"model":"deepseek/deepseek-v4-flash"}
             """
         try mixed.write(to: project.appendingPathComponent("ses_mixed.jsonl"), atomically: true, encoding: .utf8)
 
-        // Un fichier entièrement illégal n'est pas une session : il disparaît.
-        try "pas de session ici\n".write(
+        // A file that is entirely broken is not a session: it disappears.
+        try "no session here\n".write(
             to: project.appendingPathComponent("ses_garbage.jsonl"), atomically: true, encoding: .utf8
         )
 
@@ -215,7 +213,7 @@ struct CommandCodeSessionSourceTests {
         #expect(report.observations.map(\.id).sorted() == ["ses_good", "ses_mixed"])
     }
 
-    @Test("Un répertoire de sessions absent est rapporté, jamais un faux zéro")
+    @Test("A missing sessions folder is reported, never a false zero")
     func missingDirectoryReportsFailure() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

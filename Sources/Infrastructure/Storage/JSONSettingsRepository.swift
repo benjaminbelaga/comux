@@ -5,19 +5,15 @@ import Domain
 /// Implements all settings protocols: AppSettingsRepository + ProviderSettingsRepository
 /// (including all sub-protocols) + HookSettingsRepository + NotifySettingsRepository.
 ///
-/// Backed by `JSONSettingsStore` reading/writing `~/.claudebar/settings.json`.
-/// Vercel, Notify! and provider credentials use the injected secure store; earlier
-/// plaintext credentials are read-only UserDefaults legacy, migrated on first read
-/// and removed only after a verified secure write.
+/// Backed by `JSONSettingsStore` reading/writing `settings.json` in the app's data folder.
+/// Vercel, Notify! and provider credentials use the injected secure store.
 public final class JSONSettingsRepository:
     AppSettingsRepository,
     ZaiSettingsRepository,
     CopilotSettingsRepository,
-    BedrockSettingsRepository,
     ClaudeSettingsRepository,
     CodexSettingsRepository,
     KimiSettingsRepository,
-    MiniMaxSettingsRepository,
     AlibabaSettingsRepository,
     VercelSettingsRepository,
     HookSettingsRepository,
@@ -36,75 +32,41 @@ public final class JSONSettingsRepository:
     /// (e.g. `AccountUsageProvider`) so an external CLI write is picked up.
     public var settingsFileURL: URL { store.fileURL }
 
-    private var vercelCredentials: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: credentials,
-            secureKey: CredentialKey.vercelApiKey,
-            legacyKey: Self.legacyVercelApiKeyKey
-        )
+    private var vercelCredentials: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.vercelApiKey)
     }
 
-    private var githubTokenCredential: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: credentials,
-            secureKey: CredentialKey.githubToken,
-            legacyKey: Self.legacyGithubTokenKey
-        )
+    private var githubTokenCredential: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.githubToken)
     }
 
-    private var alibabaManualCookieCredential: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: credentials,
-            secureKey: CredentialKey.alibabaManualCookie,
-            legacyKey: Self.legacyAlibabaManualCookieKey
-        )
+    private var alibabaManualCookieCredential: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.alibabaManualCookie)
     }
 
-    private var alibabaApiKeyCredential: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: credentials,
-            secureKey: CredentialKey.alibabaApiKey,
-            legacyKey: Self.legacyAlibabaApiKeyKey
-        )
+    private var alibabaApiKeyCredential: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.alibabaApiKey)
     }
 
-    private var minimaxApiKeyCredential: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: credentials,
-            secureKey: CredentialKey.minimaxApiKey,
-            legacyKey: Self.legacyMinimaxApiKeyKey
-        )
+    private var deepseekApiKeyCredential: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.deepseekApiKey)
     }
 
-    private var deepseekApiKeyCredential: SecureCredentialMigration {
-        SecureCredentialMigration(
-            secureStore: secureCredentials,
-            legacyStore: credentials,
-            secureKey: CredentialKey.deepseekApiKey,
-            legacyKey: Self.legacyDeepSeekApiKeyKey
-        )
-    }
-
-    /// Persists a secret through its migration seam. An empty value is treated as a
-    /// clear — it deletes both stores rather than storing a blank as if it were a
+    /// Persists a secret. An empty value is treated as a
+    /// clear: it deletes the entry rather than storing a blank as if it were a
     /// credential — so a blank field can never read back as a configured secret.
-    private func storeSecret(_ value: String, using migration: SecureCredentialMigration) {
+    private func storeSecret(_ value: String, using secret: SecureSecret) {
         if value.isEmpty {
-            migration.delete()
+            secret.delete()
         } else {
-            migration.save(value)
+            secret.save(value)
         }
     }
 
     public init(
         store: JSONSettingsStore,
-        credentials: UserDefaults = CortexRuntime.defaults,
-        secureCredentials: any CredentialRepository = CortexRuntime.credentials
+        credentials: UserDefaults = ComuxRuntime.defaults,
+        secureCredentials: any CredentialRepository = ComuxRuntime.credentials
     ) {
         self.store = store
         self.credentials = credentials
@@ -284,9 +246,7 @@ public final class JSONSettingsRepository:
     public func overviewSort() -> OverviewSort {
         guard let raw: String = store.read(key: "app.overviewSort"),
               let sort = OverviewSort(rawValue: raw) else {
-            // Default is the router's Priority order (Ben 2026-10-03): the list
-            // shows what to use first. An explicitly stored choice still wins.
-            return .priority
+            return .percentRemaining
         }
         return sort
     }
@@ -317,26 +277,6 @@ public final class JSONSettingsRepository:
 
     public func setProviderPreferredModel(_ map: [String: String]) {
         store.write(value: map.filter { !$0.value.isEmpty }, key: "app.providerPreferredModel")
-    }
-
-    public func priorityCardExpanded() -> Bool {
-        store.read(key: "app.priorityCardExpanded") ?? false
-    }
-
-    public func setPriorityCardExpanded(_ expanded: Bool) {
-        store.write(value: expanded, key: "app.priorityCardExpanded")
-    }
-
-    public func routeProfile() -> RouterRouteNow.Profile {
-        guard let raw: String = store.read(key: "app.routeProfile"),
-              let profile = RouterRouteNow.Profile(rawValue: raw) else {
-            return .plan
-        }
-        return profile
-    }
-
-    public func setRouteProfile(_ profile: RouterRouteNow.Profile) {
-        store.write(value: profile.rawValue, key: "app.routeProfile")
     }
 
     public func menuBarGlyphMode() -> MenuBarGlyphMode {
@@ -480,6 +420,29 @@ public final class JSONSettingsRepository:
         store.write(value: mode.rawValue, key: "kimi.probeMode")
     }
 
+    // The Kimi value lives in the Keychain.
+
+    private var kimiAuthSecret: SecureSecret {
+        SecureSecret(store: secureCredentials, key: CredentialKey.kimiAuth)
+    }
+
+    /// Saves the pasted `kimi-auth` value. An empty value clears the entry.
+    public func saveKimiAuth(_ value: String) {
+        storeSecret(value, using: kimiAuthSecret)
+    }
+
+    public func getKimiAuth() -> String? {
+        kimiAuthSecret.get()
+    }
+
+    public func deleteKimiAuth() {
+        kimiAuthSecret.delete()
+    }
+
+    public func hasKimiAuth() -> Bool {
+        kimiAuthSecret.exists()
+    }
+
     // MARK: - ZaiSettingsRepository
 
     public func zaiConfigPath() -> String {
@@ -573,73 +536,39 @@ public final class JSONSettingsRepository:
         store.write(value: year, key: "copilot.lastUsagePeriodYear")
     }
 
-    // The Copilot token now lives in the Keychain. Its legacy UserDefaults key
-    // (`com.claudebar.credentials.github-copilot-token`) is read-only: migrated on
-    // first read and removed only after a verified secure write. The GitHub username
-    // is not a secret and stays in UserDefaults.
+    // The Copilot token lives in the Keychain. The GitHub username is not a secret
+    // and stays in UserDefaults.
 
-    /// Saves the GitHub Copilot token in the Keychain. An empty token clears both stores.
+    /// Saves the GitHub Copilot token in the Keychain. An empty token clears the entry.
     public func saveGithubToken(_ token: String) {
         storeSecret(token, using: githubTokenCredential)
     }
 
-    /// Reads the GitHub Copilot token from the Keychain, migrating a legacy
-    /// UserDefaults value on first read.
+    /// Reads the GitHub Copilot token from the Keychain.
     public func getGithubToken() -> String? {
         githubTokenCredential.get()
     }
 
-    /// Deletes the GitHub Copilot token from the Keychain and any legacy UserDefaults copy.
+    /// Deletes the GitHub Copilot token from the Keychain.
     public func deleteGithubToken() {
         githubTokenCredential.delete()
     }
 
-    /// Whether a GitHub Copilot token is available in either store.
+    /// Whether a GitHub Copilot token is stored.
     public func hasGithubToken() -> Bool {
         githubTokenCredential.exists()
     }
 
     public func saveGithubUsername(_ username: String) {
-        credentials.set(username, forKey: "com.claudebar.credentials.github-username")
+        credentials.set(username, forKey: "app.comux.Comux.credentials.github-username")
     }
 
     public func getGithubUsername() -> String? {
-        credentials.string(forKey: "com.claudebar.credentials.github-username")
+        credentials.string(forKey: "app.comux.Comux.credentials.github-username")
     }
 
     public func deleteGithubUsername() {
-        credentials.removeObject(forKey: "com.claudebar.credentials.github-username")
-    }
-
-    // MARK: - BedrockSettingsRepository
-
-    public func awsProfileName() -> String {
-        store.read(key: "bedrock.awsProfile") ?? ""
-    }
-
-    public func setAWSProfileName(_ name: String) {
-        store.write(value: name, key: "bedrock.awsProfile")
-    }
-
-    public func bedrockRegions() -> [String] {
-        store.read(key: "bedrock.regions") ?? ["us-east-1"]
-    }
-
-    public func setBedrockRegions(_ regions: [String]) {
-        store.write(value: regions, key: "bedrock.regions")
-    }
-
-    public func bedrockDailyBudget() -> Decimal? {
-        guard let value: Double = store.read(key: "bedrock.dailyBudget") else { return nil }
-        return Decimal(value)
-    }
-
-    public func setBedrockDailyBudget(_ amount: Decimal?) {
-        if let amount = amount {
-            store.write(value: NSDecimalNumber(decimal: amount).doubleValue, key: "bedrock.dailyBudget")
-        } else {
-            store.write(value: nil, key: "bedrock.dailyBudget")
-        }
+        credentials.removeObject(forKey: "app.comux.Comux.credentials.github-username")
     }
 
     // MARK: - AlibabaSettingsRepository
@@ -666,39 +595,34 @@ public final class JSONSettingsRepository:
         store.write(value: source.rawValue, key: "alibaba.cookieSource")
     }
 
-    // The Alibaba manual cookie and API key now live in the Keychain. Their legacy
-    // UserDefaults keys (`com.claudebar.credentials.alibaba-manual-cookie` and
-    // `com.claudebar.credentials.alibaba-api-key`) are read-only: migrated on first
-    // read and removed only after a verified secure write.
+    // The Alibaba manual cookie and API key live in the Keychain.
 
-    /// Saves the Alibaba manual cookie in the Keychain. An empty cookie clears both stores.
+    /// Saves the Alibaba manual cookie in the Keychain. An empty cookie clears the entry.
     public func saveAlibabaManualCookie(_ cookie: String) {
         storeSecret(cookie, using: alibabaManualCookieCredential)
     }
 
-    /// Reads the Alibaba manual cookie from the Keychain, migrating a legacy
-    /// UserDefaults value on first read.
+    /// Reads the Alibaba manual cookie from the Keychain.
     public func getAlibabaManualCookie() -> String? {
         alibabaManualCookieCredential.get()
     }
 
-    /// Saves the Alibaba API key in the Keychain. An empty key clears both stores.
+    /// Saves the Alibaba API key in the Keychain. An empty key clears the entry.
     public func saveAlibabaApiKey(_ key: String) {
         storeSecret(key, using: alibabaApiKeyCredential)
     }
 
-    /// Reads the Alibaba API key from the Keychain, migrating a legacy UserDefaults
-    /// value on first read.
+    /// Reads the Alibaba API key from the Keychain.
     public func getAlibabaApiKey() -> String? {
         alibabaApiKeyCredential.get()
     }
 
-    /// Deletes the Alibaba API key from the Keychain and any legacy UserDefaults copy.
+    /// Deletes the Alibaba API key from the Keychain.
     public func deleteAlibabaApiKey() {
         alibabaApiKeyCredential.delete()
     }
 
-    /// Whether an Alibaba API key is available in either store.
+    /// Whether an Alibaba API key is stored.
     public func hasAlibabaApiKey() -> Bool {
         alibabaApiKeyCredential.exists()
     }
@@ -726,7 +650,7 @@ public final class JSONSettingsRepository:
 
     /// Whether the passive Claude status-line adapter is enabled.
     /// Opt-in by design — the adapter writes a shim to
-    /// `~/.claudebar/bin/cortex-statusline.sh` and patches
+    /// `~/.comux/bin/comux-app-statusline.sh` and patches
     /// `~/.claude/settings.json`. Default off; never without the user's
     /// explicit toggle.
     public func isClaudeStatusLineAdapterEnabled() -> Bool {
@@ -740,27 +664,14 @@ public final class JSONSettingsRepository:
     // MARK: - Integration Settings (E1: no machine-specific literals in code)
 
     /// Extra tmux socket names to count besides the default socket, e.g.
-    /// `["office"]` probes `tmux -L office`. Empty by default — a fresh
-    /// install only reads the default socket. Seeded by
-    /// `LegacyInstallMigration` on machines that show the legacy signature.
+    /// `["work"]` probes `tmux -L work`. Empty by default — a fresh
+    /// install only reads the default socket.
     public func tmuxSocketNames() -> [String] {
         store.read(key: "integration.tmuxSocketNames") ?? []
     }
 
     public func setTmuxSocketNames(_ names: [String]) {
         store.write(value: names, key: "integration.tmuxSocketNames")
-    }
-
-    /// Router-side provider id for the optional `local` connection. Nil by
-    /// default, in which case the composition skips the row entirely (no
-    /// fabricated id). Seeded from the detected registry by
-    /// `LegacyInstallMigration` on machines that declare it.
-    public func localRouterProviderId() -> String? {
-        store.read(key: "providers.local.routerProviderId")
-    }
-
-    public func setLocalRouterProviderId(_ id: String?) {
-        store.write(value: id, key: "providers.local.routerProviderId")
     }
 
     // MARK: - NotifySettingsRepository
@@ -781,10 +692,7 @@ public final class JSONSettingsRepository:
         store.write(value: deviceId, key: "notify.deviceId")
     }
 
-    // Notify! device token: straight to the secure store, with no
-    // `SecureCredentialMigration` wrapper. That wrapper exists to rescue a
-    // plaintext UserDefaults value shipped by an earlier release, and Notify! has
-    // never had one, so there is nothing to migrate away from.
+    // Notify! device token: kept in the secure store, with the fallback below.
 
     public func saveNotifyDeviceToken(_ token: String) {
         // Tokens arrive pasted, so they arrive with stray whitespace. An empty
@@ -799,7 +707,7 @@ public final class JSONSettingsRepository:
 
         // Prove it landed, rather than assume. `CredentialRepository.save` has no
         // way to report a refusal, and the Keychain does refuse: a locally built
-        // Cortex is ad-hoc signed (`CODE_SIGN_IDENTITY` is "-"), so it has no
+        // Comux is ad-hoc signed (`CODE_SIGN_IDENTITY` is "-"), so it has no
         // stable identity for a Keychain item's access control to name, and both
         // the read and the write come back errSecAuthFailed (-25293). A release
         // build signed with a Developer ID is unaffected. Without this check the
@@ -921,53 +829,6 @@ public final class JSONSettingsRepository:
         store.write(value: screenWidgetId, key: "notify.screenWidgetId")
     }
 
-    // MARK: - MiniMaxSettingsRepository
-
-    public func minimaxRegion() -> MiniMaxRegion {
-        guard let raw: String = store.read(key: "minimax.region"),
-              let region = MiniMaxRegion(rawValue: raw) else {
-            return .china
-        }
-        return region
-    }
-
-    public func setMinimaxRegion(_ region: MiniMaxRegion) {
-        store.write(value: region.rawValue, key: "minimax.region")
-    }
-
-    public func minimaxAuthEnvVar() -> String {
-        store.read(key: "minimax.authEnvVar") ?? ""
-    }
-
-    public func setMinimaxAuthEnvVar(_ envVar: String) {
-        store.write(value: envVar, key: "minimax.authEnvVar")
-    }
-
-    // The MiniMax API key now lives in the Keychain. Its legacy UserDefaults key
-    // (`com.claudebar.credentials.minimax-api-key`) is read-only: migrated on first
-    // read and removed only after a verified secure write.
-
-    /// Saves the MiniMax API key in the Keychain. An empty key clears both stores.
-    public func saveMinimaxApiKey(_ key: String) {
-        storeSecret(key, using: minimaxApiKeyCredential)
-    }
-
-    /// Reads the MiniMax API key from the Keychain, migrating a legacy UserDefaults
-    /// value on first read.
-    public func getMinimaxApiKey() -> String? {
-        minimaxApiKeyCredential.get()
-    }
-
-    /// Deletes the MiniMax API key from the Keychain and any legacy UserDefaults copy.
-    public func deleteMinimaxApiKey() {
-        minimaxApiKeyCredential.delete()
-    }
-
-    /// Whether a MiniMax API key is available in either store.
-    public func hasMinimaxApiKey() -> Bool {
-        minimaxApiKeyCredential.exists()
-    }
-
     // MARK: - VercelSettingsRepository
 
     public func vercelAuthEnvVar() -> String {
@@ -995,16 +856,6 @@ public final class JSONSettingsRepository:
         vercelCredentials.exists()
     }
 
-    // MARK: - Legacy plaintext UserDefaults keys
-
-    // Read-only: the secrets they hold now live in the Keychain and are migrated on
-    // first read, removed only after a verified secure write. Never write to them.
-    private static let legacyVercelApiKeyKey = "com.claudebar.credentials.vercel-api-key"
-    private static let legacyGithubTokenKey = "com.claudebar.credentials.github-copilot-token"
-    private static let legacyAlibabaManualCookieKey = "com.claudebar.credentials.alibaba-manual-cookie"
-    private static let legacyAlibabaApiKeyKey = "com.claudebar.credentials.alibaba-api-key"
-    private static let legacyMinimaxApiKeyKey = "com.claudebar.credentials.minimax-api-key"
-    private static let legacyDeepSeekApiKeyKey = "com.claudebar.credentials.deepseek-api-key"
 }
 
 // MARK: - DeepSeekSettingsRepository
@@ -1018,27 +869,24 @@ extension JSONSettingsRepository: DeepSeekSettingsRepository {
         store.write(value: envVar, key: "deepseek.authEnvVar")
     }
 
-    // The DeepSeek API key now lives in the Keychain. Its legacy UserDefaults key
-    // (`com.claudebar.credentials.deepseek-api-key`) is read-only: migrated on first
-    // read and removed only after a verified secure write.
+    // The DeepSeek API key lives in the Keychain.
 
-    /// Saves the DeepSeek API key in the Keychain. An empty key clears both stores.
+    /// Saves the DeepSeek API key in the Keychain. An empty key clears the entry.
     public func saveDeepSeekApiKey(_ key: String) {
         storeSecret(key, using: deepseekApiKeyCredential)
     }
 
-    /// Reads the DeepSeek API key from the Keychain, migrating a legacy UserDefaults
-    /// value on first read.
+    /// Reads the DeepSeek API key from the Keychain.
     public func getDeepSeekApiKey() -> String? {
         deepseekApiKeyCredential.get()
     }
 
-    /// Deletes the DeepSeek API key from the Keychain and any legacy UserDefaults copy.
+    /// Deletes the DeepSeek API key from the Keychain.
     public func deleteDeepSeekApiKey() {
         deepseekApiKeyCredential.delete()
     }
 
-    /// Whether a DeepSeek API key is available in either store.
+    /// Whether a DeepSeek API key is stored.
     public func hasDeepSeekApiKey() -> Bool {
         deepseekApiKeyCredential.exists()
     }
@@ -1120,11 +968,11 @@ extension JSONSettingsRepository: MultiAccountSettingsRepository {
     }
 }
 
-// MARK: - ModulePresentation (présentation des modules)
+// MARK: - ModulePresentation (module presentation)
 
 extension JSONSettingsRepository: ModuleVisibilitySettingsRepository {
 
-    /// Clé de présentation d'un module : `display.<module>.visibility`.
+    /// Presentation key of a module: `display.<module>.visibility`.
     private static func moduleVisibilityKey(_ id: String) -> String {
         "display.\(id).visibility"
     }

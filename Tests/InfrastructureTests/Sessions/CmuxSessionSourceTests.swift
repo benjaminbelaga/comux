@@ -3,10 +3,10 @@ import Foundation
 @testable import Infrastructure
 @testable import Domain
 
-/// Pins `CmuxSessionSource` : un pane terminal présent dans l'état de session est
-/// « ouvert » tant que l'état est frais, « inconnu » sinon (jamais « fermé ») ;
-/// dédup par pane ; panes non-terminaux écartés ; état absent rapporté.
-/// Fixtures synthétiques : aucune donnée vivante de Ben n'est lue.
+/// Pins `CmuxSessionSource`: a terminal pane in the session state is "open" while
+/// the state is fresh, "unknown" otherwise (never "closed"); dedup per pane;
+/// non-terminal panes dropped; missing state reported.
+/// Synthetic fixtures: no live data is read.
 @Suite("cmux session source")
 struct CmuxSessionSourceTests {
 
@@ -70,22 +70,22 @@ struct CmuxSessionSourceTests {
 
     // MARK: - Tests
 
-    @Test("Un pane terminal de l'état vivant est une session ouverte, avec son dossier et son modèle observés")
+    @Test("A terminal pane in the live state is an open session with its observed folder and model")
     func openTerminalPanes() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let snapshot = root.appendingPathComponent("session-com.cmuxterm.app.json")
         try writeSnapshot(at: snapshot, workspaces: [
             workspace(
-                id: "WS-1", directory: "/Users/test/one", title: "studio",
-                processTitle: "⌘ Command Code · yoyaku · deepseek-v4-flash-(latest)",
+                id: "WS-1", directory: "/Users/test/one", title: "design",
+                processTitle: "⌘ Command Code · acme · deepseek-v4-flash-(latest)",
                 panels: [
                     terminalPanel(surface: "S-1", title: "cmd · gpt-4", directory: "/Users/test/one"),
                     browserPanel(surface: "S-2", title: "Analyse en ligne"),
                 ]
             ),
             workspace(
-                id: "WS-2", directory: "/Users/test/two", title: "odoo",
+                id: "WS-2", directory: "/Users/test/two", title: "backend",
                 panels: [terminalPanel(surface: "S-3", title: "~", directory: "/Users/test/two")]
             ),
         ])
@@ -95,7 +95,7 @@ struct CmuxSessionSourceTests {
         let report = await source.collect(limit: 50, now: Date())
 
         #expect(report.failure == nil)
-        // Le pane « browser » n'est pas une session terminal.
+        // The "browser" pane is not a terminal session.
         #expect(report.observations.map(\.id).sorted() == ["S-1", "S-3"])
         let first = try #require(report.observations.first { $0.id == "S-1" })
         #expect(first.activity == .open)
@@ -106,13 +106,13 @@ struct CmuxSessionSourceTests {
         #expect(plain.model == nil)
     }
 
-    @Test("Un état trop vieux pour prouver la vie reste « inconnu », jamais « fermé »")
+    @Test("A state too old to prove life stays unknown, never closed")
     func staleSnapshotIsUnknown() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let snapshot = root.appendingPathComponent("session-com.cmuxterm.app.json")
         try writeSnapshot(at: snapshot, workspaces: [
-            workspace(id: "WS-1", directory: "/Users/test", title: "vieux", panels: [
+            workspace(id: "WS-1", directory: "/Users/test", title: "old", panels: [
                 terminalPanel(surface: "S-1", title: "~", directory: "/Users/test"),
             ]),
         ])
@@ -128,7 +128,7 @@ struct CmuxSessionSourceTests {
         #expect(SessionCounts.from(report.observations).open == 0)
     }
 
-    @Test("Un workspace dont l'agent tourne (statut Running frais) est « en travail »")
+    @Test("A workspace with a fresh Running status is working")
     func runningWorkspaceIsWorking() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -163,7 +163,7 @@ struct CmuxSessionSourceTests {
         #expect(counts.open == 1)
     }
 
-    @Test("Un « Running » jamais effacé au-delà d'une heure ne gonfle plus « en travail »")
+    @Test("A Running status older than an hour no longer counts as working")
     func staleRunningIsOpen() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -171,7 +171,7 @@ struct CmuxSessionSourceTests {
         let now = Date()
         try writeSnapshot(at: snapshot, workspaces: [
             workspace(
-                id: "WS-1", directory: "/Users/test", title: "abandonné",
+                id: "WS-1", directory: "/Users/test", title: "abandoned",
                 statusEntries: [[
                     "key": "claude_code", "value": "Running",
                     "timestamp": now.addingTimeInterval(-2 * 3_600).timeIntervalSince1970,
@@ -187,7 +187,7 @@ struct CmuxSessionSourceTests {
         #expect(SessionCounts.from(report.observations).working == 0)
     }
 
-    @Test("Un pane vu dans deux workspaces n'est compté qu'une fois")
+    @Test("A pane seen in two workspaces is counted once")
     func deduplicationByPaneId() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -207,7 +207,7 @@ struct CmuxSessionSourceTests {
         #expect(report.observations.map(\.id) == ["S-dup"])
     }
 
-    @Test("Un état de session absent est rapporté, jamais un faux zéro")
+    @Test("A missing session state is reported, never a false zero")
     func missingSnapshotReportsFailure() async throws {
         let root = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

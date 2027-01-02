@@ -130,7 +130,7 @@ public final class BoundedProcessRunner: @unchecked Sendable {
     /// two readability handlers race onto it, so every access takes the lock and
     /// the continuation is resumed at most once.
     private final class RunState: @unchecked Sendable {
-        let queue = DispatchQueue(label: "cortex.bounded-process-runner")
+        let queue = DispatchQueue(label: "comux.bounded-process-runner")
         private let lock = NSLock()
         private let cap: Int
 
@@ -140,6 +140,7 @@ public final class BoundedProcessRunner: @unchecked Sendable {
         private var stderrTruncated = false
         private var stdoutClosed = false
         private var stderrClosed = false
+        private var exited = false
 
         private var continuation: CheckedContinuation<ProcessRunResult, Error>?
         private var process: Process?
@@ -178,17 +179,23 @@ public final class BoundedProcessRunner: @unchecked Sendable {
         func markStreamClosed(_ isStdout: Bool) {
             lock.lock()
             if isStdout { stdoutClosed = true } else { stderrClosed = true }
-            let done = stdoutClosed && stderrClosed
+            // A child can close its outputs and go on: the run ends with it.
+            let done = exited && stdoutClosed && stderrClosed
             lock.unlock()
             if done { resolve() }
         }
 
-        /// The direct child has exited. Normally both pipes EOF immediately and
-        /// `markStreamClosed` already resolved; this fallback covers a leaked
-        /// grandchild still holding a pipe open, where EOF never comes. A short
-        /// grace lets in-flight buffered reads land first. `resolve` is
+        /// The direct child has exited. Normally both pipes EOF at that moment
+        /// and the last of the three events resolves. The fallback covers a
+        /// leaked grandchild still holding a pipe open, where EOF never comes: a
+        /// short grace lets in-flight buffered reads land first. `resolve` is
         /// idempotent, so whichever path fires first wins.
         func handleTermination() {
+            lock.lock()
+            exited = true
+            let done = stdoutClosed && stderrClosed
+            lock.unlock()
+            if done { return resolve() }
             queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 self?.resolve()
             }
@@ -196,10 +203,9 @@ public final class BoundedProcessRunner: @unchecked Sendable {
 
         func markTimedOut(after seconds: TimeInterval) {
             lock.lock()
-            let settled = resumed || (stdoutClosed && stderrClosed)
             let proc = process
             // A process that already exited (pipes about to EOF) is not a timeout.
-            if settled || !(proc?.isRunning ?? false) { lock.unlock(); return }
+            if resumed || !(proc?.isRunning ?? false) { lock.unlock(); return }
             timedOut = true
             timeoutSeconds = seconds
             lock.unlock()
@@ -208,9 +214,8 @@ public final class BoundedProcessRunner: @unchecked Sendable {
 
         func markCancelled() {
             lock.lock()
-            let settled = resumed || (stdoutClosed && stderrClosed)
             let proc = process
-            if settled { lock.unlock(); return }
+            if resumed { lock.unlock(); return }
             cancelled = true
             lock.unlock()
             escalate(proc)
@@ -238,8 +243,7 @@ public final class BoundedProcessRunner: @unchecked Sendable {
             }
         }
 
-        /// Both streams reached EOF: the child has closed its pipes and is
-        /// exiting. Reap it, then resume once with a result or the pending error.
+        /// The child has exited: resume once with a result or the pending error.
         private func resolve() {
             lock.lock()
             guard !resumed else { lock.unlock(); return }
@@ -256,7 +260,6 @@ public final class BoundedProcessRunner: @unchecked Sendable {
             let timeoutAfter = timeoutSeconds
             lock.unlock()
 
-            proc?.waitUntilExit()
             let status = proc?.terminationStatus ?? -1
 
             if didCancel {

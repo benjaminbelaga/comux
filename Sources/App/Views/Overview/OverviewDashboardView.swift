@@ -5,26 +5,29 @@ import Infrastructure
 
 /// All-providers overview dashboard ("ce qu'il me reste").
 ///
-/// Comprehension-first layout (Ben, 2026-08-18): rows sorted by worst
+/// Comprehension-first layout: rows sorted by worst
 /// remaining percentage (or soonest reset), one-click window selector
 /// Session 5h / Semaine / Tout driving both the headline number and the
 /// ordering, relative reset times only, one stylized row per LLM identity.
 struct OverviewDashboardView: View {
     let providers: [any AIProvider]
     @Bindable var settings: AppSettings
-    /// Removes a whole provider from Cortex (account-scoped rows use the
+    /// Removes a whole provider from Comux (account-scoped rows use the
     /// catalog's account removal instead). Never touches the tool's own config.
     var onRemoveProvider: ((String) -> Void)? = nil
     /// Whether this instance renders the shared `+` account catalogue. The
     /// catalogue holds ONE presentation flag on the shared model, so two live
     /// instances (the compact menu and the Dashboard window) rendered the same
-    /// form twice (Ben 2026-10-03). The menu is the account surface for now;
+    /// form twice. The menu is the account surface for now;
     /// the Dashboard's own Resources section takes over in a later batch.
     var rendersAccountCatalog: Bool = true
+    /// False where the calendar is already on screen beside the list.
+    var offersCalendar: Bool = true
 
     @Environment(\.appTheme) private var theme
     @Environment(AccountCatalogModel.self) private var catalogModel
     @State private var calendarSnapshot: ProviderSnapshot?
+    @State private var showsWeek = false
     /// Bumped on every removal so the list rebuilds even when the underlying
     /// collection is unchanged (account-scoped rows mutate the provider's
     /// accounts, not the roster membership).
@@ -34,22 +37,8 @@ struct OverviewDashboardView: View {
         OverviewBuilder.sort(
             OverviewBuilder.build(providers: providers),
             by: settings.overviewSort,
-            filter: settings.overviewWindowFilter,
-            priority: PriorityRanking(routeNow: routeNow, profile: settings.routeProfile)
+            filter: settings.overviewWindowFilter
         )
-    }
-
-    /// The router's `route_now` block, read from any router-backed provider's
-    /// shared snapshot (all instances see the same one). nil → the "Priority"
-    /// card renders "llm-router unavailable", never a local computation.
-    private var routeNow: RouterRouteNow? {
-        providers.compactMap { ($0 as? RouterBackedProvider)?.quotaSnapshot }.first?.routeNow
-    }
-
-    /// Shared router snapshot (all RouterBackedProvider instances see the same
-    /// one); source of the live catalog families for the preferred-model picker.
-    private var routerQuotaSnapshot: RouterQuotaSnapshot? {
-        providers.compactMap { ($0 as? RouterBackedProvider)?.quotaSnapshot }.first
     }
 
     /// Count of filtered windows under 10% remaining — the "act now" footer.
@@ -63,11 +52,9 @@ struct OverviewDashboardView: View {
     }
 
     var body: some View {
-        // In-popover detail swap (Ben 2026-08-24): tapping a row used to open a
-        // SwiftUI `.sheet`, which never renders from an NSPopover-backed
-        // MenuBarExtra — the popover just greyed out with nothing on top (the
-        // "click Kimi → écran gris" bug). We now swap the list for the resets
-        // detail *inside* the same popover, which always renders.
+        // In-popover detail swap: a SwiftUI `.sheet` never renders from an
+        // NSPopover-backed MenuBarExtra (the popover greys out with nothing on top), so
+        // the list is swapped for the detail inside the same popover.
         Group {
             if let detail = calendarSnapshot {
                 ResetsCalendarSheet(
@@ -91,6 +78,11 @@ struct OverviewDashboardView: View {
                         ? nil
                         : { openConsole(providerId: detail.providerId) }
                 )
+            } else if showsWeek {
+                ResetCalendarView(
+                    week: ResetCalendar.week(rows: rows, now: Date()),
+                    onClose: { showsWeek = false }
+                )
             } else {
                 overviewList
             }
@@ -99,7 +91,7 @@ struct OverviewDashboardView: View {
 
     /// The provider's real web console (billing / usage / login), surfaced from
     /// the detail sheet's "Open console" button — NOT from the footer's
-    /// Dashboard button, which opens Cortex's own window (Ben 2026-09-26).
+    /// Dashboard button, which opens Comux's own window.
     private func consoleURL(for providerId: String) -> URL? {
         providers.first(where: { $0.id == providerId })?.dashboardURL
     }
@@ -119,18 +111,8 @@ struct OverviewDashboardView: View {
     }
 
     private var overviewList: some View {
-        VStack(spacing: 8) {
-            PriorityCardView(
-                routeNow: routeNow,
-                profile: Binding(
-                    get: { settings.routeProfile },
-                    set: { settings.routeProfile = $0 }
-                ),
-                expanded: Binding(
-                    get: { settings.priorityCardExpanded },
-                    set: { settings.priorityCardExpanded = $0 }
-                )
-            )
+        let advice = UseFirst.advice(for: rows, now: Date())
+        return VStack(spacing: 8) {
             controls
             if rendersAccountCatalog, catalogModel.isPresented {
                 AccountCatalogView(model: catalogModel) {
@@ -140,8 +122,12 @@ struct OverviewDashboardView: View {
             // Tight 4pt gaps between the thin single-line rows (R8) — the
             // controls/footer keep the wider 8pt breathing room above/below.
             VStack(spacing: 4) {
-                ForEach(OverviewBuilder.groups(rows)) { group in                    if group.isMultiAccount {
+                ForEach(OverviewBuilder.groups(rows)) { group in
+                    if group.isMultiAccount {
                         groupHeader(group)
+                        if let line = advice[group.providerId] {
+                            UseFirstLine(advice: line)
+                        }
                         if settings.overviewExpandedGroups.contains(group.providerId) {
                             ForEach(group.rows) { row in
                                 accountRow(row, showsPreferred: false).padding(.leading, 12)
@@ -169,14 +155,13 @@ struct OverviewDashboardView: View {
     // MARK: - Rows
 
     /// One dashboard row. Member rows of a multi-account group pass
-    /// `showsPreferred: false`: the provider's preferred-LLM logo lives ONCE on
-    /// the group header (Ben 2026-09-23: "on n'a pas le logo répété 20 000 fois").
+    /// `showsPreferred: false`: the provider's preferred-model logo appears once, on
+    /// the group header.
     private func accountRow(_ row: ProviderSnapshot, showsPreferred: Bool = true) -> some View {
         ProviderSnapshotRow(
             snapshot: row, filter: settings.overviewWindowFilter,
             preferredModels: showsPreferred ? preferredBadges(forProvider: row.providerId, rowId: row.id) : [],
-            onTogglePreferred: showsPreferred ? { togglePreferred($0, rowId: row.id) } : nil,
-            offeredFamilies: offeredFamilies(forProvider: row.providerId)
+            onTogglePreferred: showsPreferred ? { togglePreferred($0, rowId: row.id) } : nil
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -185,20 +170,10 @@ struct OverviewDashboardView: View {
         }
     }
 
-    /// Model families the router catalog reports for this provider, so the
-    /// picker reflects new families without a Cortex release. Empty when the
-    /// router has not reported a family → `ModelFamily.offered` falls back to
-    /// the static set.
-    private func offeredFamilies(forProvider providerId: String) -> [ModelFamily] {
-        let catalogFamilies = routerQuotaSnapshot?.providers.values
-            .compactMap(\.family) ?? []
-        return ModelFamily.offered(catalogFamilies: catalogFamilies)
-    }
-
     /// Provider-level preferred LLM (Settings → provider) wins; the legacy
     /// row-level multi-select is the fallback so existing choices keep
     /// rendering. A display preference only — never a routing guarantee
-    /// (bible §6).
+    ///.
     private func preferredBadges(forProvider providerId: String, rowId: String) -> [ModelFamily] {
         if let raw = settings.providerPreferredModel[providerId],
            let family = ModelFamily(rawValue: raw) {
@@ -231,8 +206,7 @@ struct OverviewDashboardView: View {
             groupSummaryAccent: reconnectSuffix,
             groupCount: group.rows.count,
             preferredModels: badges,
-            onTogglePreferred: { togglePreferred($0, rowId: group.providerId) },
-            offeredFamilies: offeredFamilies(forProvider: group.providerId)
+            onTogglePreferred: { togglePreferred($0, rowId: group.providerId) }
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -295,11 +269,27 @@ struct OverviewDashboardView: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
 
+            if offersCalendar {
+                Button {
+                    showsWeek = true
+                } label: {
+                    Image(systemName: "calendar")
+                        .font(theme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(theme.accentPrimary)
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(theme.glassBackground))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.glassBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .help("Resets of every account over the next 7 days")
+                .accessibilityLabel("Reset calendar")
+            }
+
             if rendersAccountCatalog {
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) { catalogModel.isPresented.toggle() }
                 } label: {
-                    Image(systemName: catalogModel.isPresented ? "minus" : "more")
+                    Image(systemName: catalogModel.isPresented ? "minus" : "plus")
                         .font(theme.font(size: 10, weight: .bold))
                         .foregroundStyle(theme.accentPrimary)
                         .frame(width: 24, height: 24)

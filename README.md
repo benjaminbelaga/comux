@@ -1,349 +1,121 @@
 # Comux
 
-Open-source macOS menu bar app that shows how much quota is left on your AI coding
-subscriptions, for people with several of them and several accounts of each.
-Website: <https://comux.app> (source in `docs/`, put online by `scripts/publish-site.sh`).
+Comux is a free, open-source macOS menu bar app that shows how much quota is left
+on your AI coding plans, for each of your accounts, and when it resets.
 
-> **State of this repository.** There is no release, download or Homebrew cask yet.
-> The code here is an earlier snapshot of Comux in which the app and its targets are
-> still named **Cortex**, the working name (bundle id `fr.yoyaku.cortex`, URL scheme
-> `cortex://`). An up-to-date build is being prepared.
->
-> **Built on ClaudeBar.** Comux is derived from
-> [ClaudeBar](https://github.com/tddworks/ClaudeBar) by TDDWorks and its contributors.
-> It started from their MIT-licensed code (September 2026); ClaudeBar is now
-> Apache-2.0. Comux is independent, not affiliated with or endorsed by TDDWorks
-> (see [`NOTICE.md`](NOTICE.md)). It is also unrelated to the `comux` package on npm.
->
-> **Coming from ClaudeBar.** On first launch the app copies the Keychain items and
-> preferences it needs from `com.tddworks.claudebar` into its own namespace and leaves
-> the old ones untouched. macOS treats it as a different app, so permission prompts
-> come back once.
+```bash
+brew install benjaminbelaga/tap/comux
+```
 
-[![Swift 6.2](https://img.shields.io/badge/Swift-6.2-orange.svg)](https://swift.org)
-[![Platform](https://img.shields.io/badge/Platform-macOS%2015-blue.svg)](https://developer.apple.com)
+Or [download the DMG](https://github.com/benjaminbelaga/comux/releases/latest/download/Comux.dmg),
+open it and drag Comux to Applications. macOS 15 or later.
+Website: [comux.app](https://comux.app).
 
-Comux reads Claude, Codex, Gemini, GitHub Copilot, Antigravity, Cursor, AWS Kiro, DeepSeek, Mistral, Amp Code, OpenCode Go, Command Code, Ollama Cloud, Oh My Pi, Grok, Vercel AI Gateway and Alibaba Token Plan directly. Kimi, Z.ai, MiniMax and AWS Bedrock currently need llm-router, a separate tool that is not public.
-
-Featuring full **MacBook Touch Bar integration** with persistent, centered multi-provider quota gauges, **MacBook Notch Live Activity**, **multiple accounts per provider**, and Raycast-style **User Extensions**.
-
-### Multiple Accounts & Multi-Window Quotas
-
-Comux can keep several accounts of one provider (personal, work, client). Add them
-in **Settings > Providers** and choose which one Comux displays. Choosing an
-account here does **not** change the login your terminals use.
-
-Each provider displays separate progress bars for multiple quota windows—for example, tracking your **5-hour session quota** and **7-day weekly quota** simultaneously with dedicated countdown timers.
-
----
-
-## Quota Thresholds & Color Coding
-
-Every quota is tracked in real time and color-coded based on remaining capacity:
-
-| Remaining | Status | Color | Description |
-|-----------|--------|-------|-------------|
-| > 50% | Healthy | Blue / Green | Ample quota available |
-| 20-50% | Warning | Yellow / Amber | Approaching the limit; a notification is sent when the status changes to this |
-| < 20% | Critical | Red | Low quota remaining; a notification is sent when the status changes to this |
-| 0% | Depleted | Gray | Quota exhausted |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/img/hero-dark.webp">
+  <img src="docs/assets/img/hero-light.webp" alt="Comux showing the quota left on several accounts">
+</picture>
 
 ## Features
 
-- **Multi-Provider Support** - The providers listed above, in one place
-- **Provider Enable/Disable** - Toggle individual providers on/off from Settings to customize your monitoring
-- **Real-Time Quota Tracking** - View Session, Weekly, and Model-specific usage percentages
-- **Multiple Themes** - Light, Dark, CLI, Christmas, and [imported terminal themes](#import-terminal-theme) (.itermcolors)
-- **Automatic Adaptation** - System theme follows your macOS appearance; Christmas auto-enables during the holiday season
-- **Visual Status Indicators** - Color-coded progress bars (green/yellow/red) show quota health
-- **System Notifications** - Get alerted when quota status changes to warning or critical
-- **Touch Bar Integration** - Persistent MacBook Touch Bar widget with real-time multi-provider gauges, and progress bars ([learn more](#touch-bar-integration))
-- **Notify! iPhone Publishing** - Push quota state to your iPhone via [Notify!](https://getnotifyapp.com) on three surfaces: a Lock Screen Live Activity showing up to six quota windows, a Home Screen widget carrying that same content but staying put, and a Lock Screen widget gauge for one chosen quota (off by default, see below)
-- **Auto-Refresh** - Automatically updates quotas at configurable intervals
-- **Keyboard Shortcuts** - Quick access with `⌘D` (Dashboard) and `⌘R` (Refresh)
+- **Every quota in the menu bar**: session, weekly and monthly windows, with reset times.
+- **Several accounts** for Claude, Codex, OpenCode Go, Command Code and Ollama Cloud,
+  each reading shown under its own login.
+- **Which account to use first**, and a calendar of the next seven days of resets.
+- **Notifications** when a quota turns low.
+- **Notch and Touch Bar**: follow a Claude Code session and your gauges at a glance.
+- **Daily Claude cost**, estimated from your local session logs, when Overview Mode is
+  off in Settings.
+- **Themes**, including your own `.itermcolors` files, and a resizable window.
+- **Scriptable**: a status file, `comux://` links and your own
+  [provider scripts](docs/features/extensions.md).
+- **On your iPhone**, if you turn it on, through [Notify!](docs/features/notify.md).
 
-> [!TIP]
-> You can also enable **Burn Rate Warnings** in **Settings > General** to colour a quota as a warning on screen when you are using it faster than its window allows. It does not send a notification.
+A quota is *healthy* above 50 % left, a *warning* from 20 to 50 %, *critical*
+under 20 % and *depleted* at 0 %.
 
-## Touch Bar Integration
+## Providers
 
-Comux features native, system-wide Touch Bar integration for MacBook Pro models equipped with an Apple Touch Bar (including M1/M2 and Intel). This runs 100% natively inside Comux—requiring **no third-party app** (no BetterTouchTool or MTMR required) and **no special accessibility permissions**.
+Comux reads each provider with the login, tool or key you already have. On first
+launch it follows the tools it finds on your Mac; add the others with **+**.
 
-### Key Touch Bar Features
+| Provider | What Comux needs |
+|---|---|
+| Claude | `claude`, signed in |
+| Codex | `codex login` |
+| Alibaba Token Plan | the `bl` CLI, an API key or a browser cookie |
+| Gemini | `gemini` CLI, signed in |
+| Antigravity | Antigravity, signed in |
+| GitHub Copilot | a GitHub token, entered in Settings |
+| OpenCode Go | its local database or an API key |
+| Command Code | `cmd login` or an API key |
+| Ollama Cloud | an API key |
+| Amp Code | the `amp` CLI |
+| Kiro | `kiro-cli`, signed in |
+| Cursor | Cursor, signed in |
+| DeepSeek | an API key |
+| Vercel AI Gateway | an API key |
+| Mistral | Vibe session logs (an estimate, not a quota) |
+| Oh My Pi | the `omp` CLI |
+| Grok | the Grok CLI, signed in |
 
-- **Always Visible System-Wide (`placement: 0`)**: Uses macOS system-modal function bar presentation. The widget remains persistently visible across all full-screen windows and apps, automatically re-asserting on app switching and system unlock while keeping your system Escape key and Control Strip media/volume controls intact.
-- **Centered, Clean Multi-Provider Quota Gauges**:
-  - Balanced, centered layout across the Touch Bar for single or multi-provider views.
-  - Displays authentic provider logos (Claude, Gemini, Antigravity, GitHub Copilot, Codex, etc.).
-  - Multi-segment provider views matching your menu bar configuration (e.g. `[Logo] Gemini 40% | [Logo] Claude 0%`).
-  - High-precision bold monospaced percentage readout with warning indicator (`!`) when quota is critical (≥ 90%).
-  - Sleek rounded progress bars with 100% track reference and adaptive color coding (healthy blue, warning amber, critical red).
-  - Reset countdown timer (e.g., `2:15`, `35m`, `3d`).
-- **Battery-Friendly & Ultra Lightweight**: Redraws only when quota state updates; consumes 0% idle CPU and zero background animation overhead.
-- **One-Tap Access**: Tap anywhere on the quota gauges on the Touch Bar to instantly summon the full Comux dropdown popover (`cortex://open`).
+Kimi (the `kimi-auth` value of kimi.com, pasted in Settings, or `KIMI_AUTH_TOKEN`) and
+Z.ai (Claude Code configured with a Z.ai endpoint) are under **+** too. Their readers
+pass the unit tests but have not been tried with a live account: tell us how it goes.
 
-> [!TIP]
-> For detailed architecture, Touch Bar configuration, and customization details, see the [Full Touch Bar Guide](docs/touchbar/TOUCHBAR_GUIDE.md).
+## Several accounts
 
+Claude, Codex, OpenCode Go, Command Code and Ollama Cloud take more than one account.
+Add work, personal or client logins in **Settings > Providers**. Each keeps its own
+limits and reset times. Choosing which account Comux shows does not change the
+login your terminal uses.
 
-## MacBook Notch Live Activity
+## Update
 
-Comux can render Claude Code's session and quota state directly in your MacBook notch (Settings > General > Notch Live Activity):
+```bash
+brew upgrade comux
+```
 
-- **Idle Mode**: Displays your selected provider's most depleted quota at a glance.
-- **Active Session Mode**: Displays repository name, elapsed time, and the number of active subagents fanned out.
-- **Permission Alert**: Prominently highlights when Claude Code is waiting for permission in terminal.
-- **Hover Popover**: Hovering expands the notch into a full status view with active session list, quota cards, and quick action buttons.
-- **Virtual Notch**: Displays without a physical notch (or external monitors) automatically receive an elegant virtual notch sized to the menu bar.
+If you installed from the DMG, download the next one and replace the app. Comux
+does not update itself.
 
-> [!NOTE]
-> Read the complete documentation at [docs/features/notch-live-activity.md](docs/features/notch-live-activity.md).
+## Build from source
 
-## Requirements
-
-- macOS 15+
-- Swift 6.2+
-- Providers and CLI tools you wish to monitor:
-  - [Claude](https://claude.ai/code) - CLI mode (`claude`) or direct OAuth API mode
-  - [Codex](https://github.com/openai/codex) - CLI RPC mode (`codex`) or ChatGPT backend API mode
-  - [Gemini](https://github.com/google-gemini/gemini-cli) - `gemini` CLI
-  - [GitHub Copilot](https://github.com/features/copilot) - Billing API or Internal Copilot API mode
-  - [Antigravity](https://antigravity.google) - Auto-detected when running locally
-  - [Cursor](https://cursor.com) - Auto-detected via local SQLite DB and usage API
-  - [AWS Kiro](https://kiro.dev) - `kiro-cli` via `uv tool install kiro-cli`
-  - [DeepSeek](https://www.deepseek.com) - API key configured in Settings
-  - [Mistral](https://mistral.ai) - Backed by Vibe session logs
-  - [Alibaba Coding Plan](https://bailian.console.aliyun.com) - Model Studio API key or browser cookie
-  - [Amp Code](https://ampcode.com) - Auto-detected when `amp` CLI is installed
-  - [OpenCode Go](https://opencode.ai/go) - Local SQLite DB or Zen API key
-  - [Oh My Pi](https://omp.sh) - Aggregates account usage via `omp usage --json`
-  - [Grok Build](https://docs.x.ai) - Tracks xAI credits using CLI OAuth credentials
-  - [Command Code](https://commandcode.ai) - Tracks 5-hour, weekly, and monthly credit windows from the same API the `cmd` CLI uses
-  - [Vercel](https://vercel.com) - Token-based quota tracking
-  - [Custom Extensions](docs/features/extensions.md) - Drop custom scripts into `~/.claudebar/extensions/`
-
-Kimi, Z.ai, MiniMax and AWS Bedrock cannot be set up on their own in this
-snapshot: they appear only through llm-router, which is not public.
-
-### Provider Setup Guides
-
-<details>
-<summary><strong>AWS Kiro Setup</strong></summary>
-
-Kiro monitors AWS Kiro (formerly CodeWhisperer) usage via `kiro-cli`.
-- **Install**: `uv tool install kiro-cli` or `pip install kiro-cli`
-- **Authenticate**: Run `kiro-cli` and complete the login prompt (or use Kiro IDE).
-</details>
-
-<details>
-<summary><strong>Alibaba Coding Plan Setup</strong></summary>
-
-Monitors 5-hour session, weekly, and monthly quotas on Alibaba Model Studio / Bailian.
-- Choose region: International (`modelstudio.console.alibabacloud.com`) or China Mainland (`bailian.console.aliyun.com`).
-- Authenticate via API key or browser cookie extraction.
-</details>
-
-<details>
-<summary><strong>Cursor Setup</strong></summary>
-
-Automatically detects your active Cursor IDE installation and reads authentication tokens from Cursor's local SQLite database. Displays included requests and on-demand spend.
-</details>
-
-## URL Schemes
-
-Comux supports the `cortex://` URL scheme for quick actions from Raycast, Alfred, Touch Bar widgets, or terminal. The legacy `claudebar://` scheme remains registered for migrated installations:
-
-| URL Scheme | Action | CLI Example |
-|---|---|---|
-| `cortex://open` | Toggles the Comux dropdown popover | `open cortex://open` |
-| `cortex://refresh` | Triggers immediate quota refresh for all providers | `open cortex://refresh` |
-| `cortex://settings` | Opens the Comux Settings window | `open cortex://settings` |
-
-### Notify! Setup
-
-Publishing quota state to your iPhone is optional and off by default. It is configured in **Settings > Notify!**.
-
-1. Get [Notify!](https://getnotifyapp.com). It runs on Mac, on iOS, and on any device through web push.
-2. **For the Live Activity, open Notify! once on the iPhone or iPad you are publishing to.** One cannot be started until that device has registered a push-to-start credential, and only opening the app produces one. Skip this step if you only want the widgets, which are polled rather than pushed, and skip it for a Mac or browser ID, which cannot show a Live Activity at all.
-3. In Notify!, copy your device ID and device token.
-4. Put them in the **Device ID** and **Token** fields in Comux's Notify! settings pane and press **Save Link**. Pasting a whole notification URL into the Device ID field works too, Comux splits it across both. **Verify Device** confirms the pair against Notify! and names the phone it belongs to. Then turn **Publish to Notify!** on.
-
-The Live Activity needs an iPhone or iPad ID. Notify! also issues IDs for Macs and browsers, and those keep both widgets perfectly well, but Notify! cannot start a Live Activity on one, so Comux disables just that switch and says why. A group ID receives notifications but owns no Lock Screen or Home Screen of its own, so it gets none of the three.
-
-All three surfaces can be turned off separately, and you can choose which quota the gauge shows. The Home Screen widget shows the same thing as the Live Activity, and the difference is that it stays: a Live Activity appears while something is happening and then goes away, while the Home Screen widget sits where you put it and always shows the latest state. It needs a recent Notify! app, where you turn it on under **Settings > Home Screen Widgets**, and you place it yourself through iOS's own widget picker. Notify! can also switch the surface off at its own end while it is still rolling out; Comux treats that as "not yet", pauses just that widget, and carries on publishing the other two.
-
-Note that this sends provider names, quota window labels and remaining percentages to a third-party service. The device token is stored in the Keychain, not in `~/.claudebar/settings.json`. A build you compile yourself is ad-hoc signed and the Keychain refuses it, so on those the token falls back to Comux's app credentials and the pane says so.
-
-Full details: [docs/features/notify.md](docs/features/notify.md).
-
-## Installation
-
-There is no signed release or Homebrew cask. Build from source with macOS 15+,
-Xcode with Swift 6.2 and [Tuist](https://tuist.dev):
+You need Xcode with Swift 6.2 or later and [Tuist](https://tuist.dev). No
+certificate: the build is signed ad hoc.
 
 ```bash
 git clone https://github.com/benjaminbelaga/comux.git
 cd comux
 brew install tuist
-tuist install
-tuist generate
-open Cortex.xcworkspace
+scripts/gate-xcode27.sh --build   # fetches dependencies, generates the project, builds
+open Comux.xcworkspace            # run the Comux scheme (Cmd+R)
 ```
 
-Run from Xcode with the Debug configuration, which is set to ad-hoc signing. The
-Release configuration expects the maintainer's Developer ID certificate. These
-steps have not been verified on a clean Mac; please
-[open an issue](https://github.com/benjaminbelaga/comux/issues) where they break.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the tests and the release steps.
 
-## Usage
+## Privacy
 
-Press `Cmd+R` in Xcode. The app appears in your menu bar; click it to see the quota
-of each provider.
-
-### llm-router is optional
-
-The maintainer runs a separate tool, `llm-router`, that serves shared quota
-snapshots. It is not public. Two behaviors reflect that origin and stay inert without it:
-
-- **Curated defaults**: niche native providers and pay-as-you-go connectors
-  are hidden until explicitly enabled from the `+` catalogue. Nothing is
-  ever deleted — re-enabling is one click.
-- **Legacy alias binding** (`default`/`webmaster`/`tech` → router aliases):
-  runs only when the precise pre-migration signature is detected
-  (`integration.legacyAliasBinding`, default off for fresh installs).
-
-A fresh install without llm-router gets native Claude/Codex rows via the
-autonomous probes (see `RouterSourceModeMigration` for the exact
-fresh-install defaults).
-
-## Development
-
-The project uses [Tuist](https://tuist.io) for dependency management and Xcode project generation.
-
-### Quick Start
-
-```bash
-# Install Tuist (if not installed)
-brew install tuist
-
-# Install dependencies
-tuist install
-
-# Generate Xcode project and open
-tuist generate
-open Cortex.xcworkspace
-```
-
-### Build & Test
-
-```bash
-# Build the project
-tuist build
-
-# Run all tests
-tuist test
-
-# Run tests with coverage
-tuist test --result-bundle-path TestResults.xcresult -- -enableCodeCoverage YES
-
-# Build release configuration
-tuist build Cortex -C Release
-```
-
-### Secret Scan (required before pushing)
-
-Comux is a public repository: a credential that reaches `main` is leaked the
-moment it lands. Every path to `main` therefore runs the same
-[gitleaks](https://github.com/gitleaks/gitleaks) scan (`scripts/secret-scan.sh`,
-rules in `.gitleaks.toml`): the publish script, the CI `secret-scan` job, and a
-`pre-push` hook you install once per clone:
-
-```bash
-brew install gitleaks
-scripts/install-git-hooks.sh        # installs .git/hooks/pre-push
-
-scripts/secret-scan.sh              # scan origin/main..HEAD by hand
-scripts/secret-scan.sh --worktree   # scan uncommitted changes
-```
-
-A finding aborts the push (output is redacted). Rotate the credential first,
-then rewrite the commit — a rotated key is the only acceptable fix, never an
-allowlist entry. Only literal test fixtures belong in `.gitleaks.toml`.
-
-### SwiftUI Previews
-
-After opening in Xcode, SwiftUI previews will work with `Cmd+Option+Return`. The project is configured with `ENABLE_DEBUG_DYLIB` for preview support.
-
-## Architecture
-
-> **Full documentation:** [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)
-
-Comux uses a **layered architecture** with `QuotaMonitor` as the single source of truth:
-
-| Layer | Purpose |
-|-------|---------|
-| **App** | SwiftUI views consuming domain directly (no ViewModel) |
-| **Domain** | Rich models, `QuotaMonitor`, repository protocols |
-| **Infrastructure** | Probes, storage implementations, adapters, drivers |
-
-### Key Design Decisions
-
-- **Single Source of Truth** - `QuotaMonitor` owns all provider state
-- **Repository Pattern** - Settings and credentials abstracted behind injectable protocols (`JSONSettingsRepository`)
-- **Protocol-Based DI** - `@Mockable` protocols enable testability
-- **Chicago School TDD** - Tests verify state changes, not method calls
-- **No ViewModel/AppState** - Views consume domain directly
-
-## Import Terminal Theme
-
-Match Comux's appearance to your terminal. Import any `.itermcolors` file:
-
-1. Open **Settings** (gear icon)
-2. Click **Import .itermcolors**
-3. Select your file (export from iTerm2: Preferences > Profiles > Colors > Color Presets > Export)
-
-450+ pre-made schemes available at [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes/tree/master/schemes).
-
-Imported themes are saved in `~/.claudebar/themes/` and persist across restarts.
-
-## User Extensions
-
-Create your own provider monitoring modules by dropping a manifest and script into `~/.claudebar/extensions/`. Extensions can define quota grids, daily usage cards, and automated HTTP health checks.
-
-See [docs/features/extensions.md](docs/features/extensions.md) for full specification and example implementations.
-
-## Contributing
-
-[Open an issue](https://github.com/benjaminbelaga/comux/issues) before a large change.
-A new provider follows the order parsing tests, probe tests, implementation,
-registration; `AntigravityUsageProbe` is a good reference.
-
-## Dependencies
-
-- [Sparkle](https://sparkle-project.org/) - Auto-update framework
-- [Mockable](https://github.com/Kolos65/Mockable) - Protocol mocking for tests
-- [Tuist](https://tuist.io) - Xcode project generation (for SwiftUI previews)
-
-## Releasing
-
-No public release has been published. The release workflow and its requirements are
-in [the release workflow](.github/workflows/release.yml).
+- No Comux account, no Comux server, no analytics, no telemetry.
+- To read a quota, Comux uses the logins your tools keep on your Mac and talks to
+  the providers' own services. It may read their local files, Keychain items and,
+  if you choose that method for Alibaba, a browser cookie.
+- API keys you enter for providers are stored in the macOS Keychain.
+- The notch session view adds hooks to Claude Code's settings and listens on your
+  Mac only. It is yours to switch on.
+- Notify! is off until you set it up. It then receives provider names, quota
+  labels and percentages.
+- Provider scripts you add run with your user rights. Read them first.
 
 ## Credits
 
-Comux is built on [ClaudeBar](https://github.com/tddworks/ClaudeBar). Thank you to
-TDDWorks and the [ClaudeBar contributors](https://github.com/tddworks/ClaudeBar/graphs/contributors).
+Comux started from [ClaudeBar](https://github.com/tddworks/ClaudeBar) by TDDWorks
+and its [contributors](https://github.com/tddworks/ClaudeBar/graphs/contributors).
+Thank you. Comux is independent, not affiliated with or endorsed by TDDWorks, and
+unrelated to the `comux` package on npm.
 
-## Multiple Providers in the Menu Bar
+## Licence
 
-In **Settings → Menu Bar**, enable percentage or duration display and select up
-to three providers. Each selected provider has its own card for choosing a quota,
-an optional secondary quota, and stacked text size. Their existing logos identify
-the readouts, while tooltips retain provider names. All displayed providers refresh
-in the background. Choices are preserved when a provider is removed and added again,
-and existing single-provider settings are retained. Providers awaiting data show `—`.
-
-## License
-
-MIT, see [`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md) and
-[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). See [NOTICE.md](NOTICE.md) and
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Provider names and logos belong
+to their owners.

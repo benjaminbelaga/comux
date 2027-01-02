@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Domain
 
-/// Timeline recording for forks and compactions (Ben's ask, 2026-08-18).
+/// Timeline recording for forks and compactions.
 @Suite
 @MainActor
 struct SessionTimelineTests {
@@ -46,7 +46,7 @@ struct SessionTimelineTests {
         let monitor = SessionMonitor()
         monitor.processEvent(SessionEvent(
             sessionId: "p", eventName: .postCompact,
-            cwd: "/Users/tester/Library/Application Support/Cortex/Probe"
+            cwd: "/Users/tester/Library/Application Support/app.comux.Comux/Probe"
         ))
         #expect(monitor.recentNotableEvents.isEmpty)
     }

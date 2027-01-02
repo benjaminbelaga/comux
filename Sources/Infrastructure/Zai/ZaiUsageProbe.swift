@@ -316,7 +316,7 @@ public struct ZaiUsageProbe: UsageProbe {
             case ("TOKENS_LIMIT", 6), ("CREDIT_LIMIT", 6):
                 quotaType = .weekly
             case ("TOKENS_LIMIT", 7), ("CREDIT_LIMIT", 7):
-                quotaType = .modelSpecific("Monthly")
+                quotaType = .timeLimit("Monthly")
             case ("TOKENS_LIMIT", nil), ("CREDIT_LIMIT", nil):
                 // Backward-compat: legacy responses with no `unit` field default to session.
                 quotaType = .session

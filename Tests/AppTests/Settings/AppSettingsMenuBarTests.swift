@@ -2,7 +2,7 @@ import Testing
 import Foundation
 import Domain
 import Infrastructure
-@testable import Cortex
+@testable import Comux
 
 @Suite @MainActor
 struct AppSettingsMenuBarTests {

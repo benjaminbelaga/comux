@@ -7,7 +7,7 @@ struct JSONSettingsStoreTests {
 
     private func makeStore(initialJSON: String? = nil) throws -> (JSONSettingsStore, URL) {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         let fileURL = tempDir.appendingPathComponent("settings.json")
@@ -222,10 +222,50 @@ struct JSONSettingsStoreTests {
         #expect(result == "fixed")
     }
 
+    private final class Told: @unchecked Sendable { var files: [URL] = [] }
+
+    /// Writing over it lost every setting: a Claude switched off came back on.
+    @Test(arguments: [false, true])
+    func `an unreadable file is put aside with its content, and told once`(locked: Bool) throws {
+        let content = locked ? #"{"providers":{"claude":{"isEnabled":false}}}"# : #"{"providers":{"claude":"#
+        let (store, dir) = try makeStore(initialJSON: content)
+        defer { cleanup(dir) }
+        if locked { try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: store.fileURL.path) }
+        let told = Told()
+        store.whenSetAside { told.files.append($0) }
+
+        #expect(store.readAll().isEmpty)
+        #expect(told.files.isEmpty, "reading moves nothing")
+
+        store.write(value: false, key: "providers.codex.isEnabled")
+        store.write(value: "dark", key: "app.themeMode")
+
+        let aside = try #require(told.files.first)
+        #expect(told.files.count == 1)
+        #expect(aside.lastPathComponent.hasPrefix("settings-unreadable-2"), "its name carries the date")
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: aside.path)
+        #expect(try String(contentsOf: aside, encoding: .utf8) == content)
+        #expect(store.readAll().keys.sorted() == ["app", "providers"])
+    }
+
+    /// The app may write a setting before it is ready to speak.
+    @Test
+    func `a file put aside before anyone listened is told to the first who does`() throws {
+        let (store, dir) = try makeStore(initialJSON: "broken")
+        defer { cleanup(dir) }
+        store.write(value: "dark", key: "app.themeMode")
+
+        let first = Told(), second = Told()
+        store.whenSetAside { first.files.append($0) }
+        store.whenSetAside { second.files.append($0) }
+        #expect(first.files.count == 1)
+        #expect(second.files.isEmpty)
+    }
+
     @Test
     func `creates parent directory if needed`() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let deepPath = tempDir
             .appendingPathComponent("nested")
             .appendingPathComponent("dir")

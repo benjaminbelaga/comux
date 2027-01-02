@@ -9,7 +9,7 @@ struct JSONSettingsRepositoryAppTests {
 
     private func makeRepository() -> (JSONSettingsRepository, URL) {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         let store = JSONSettingsStore(fileURL: fileURL)
         let repo = JSONSettingsRepository(store: store)
@@ -141,7 +141,7 @@ struct JSONSettingsRepositoryAppTests {
     @Test
     func `setMenuBarSecondaryQuotaKey persists value`() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -164,7 +164,7 @@ struct JSONSettingsRepositoryAppTests {
     @Test
     func `setMenuBarDurationEnabled persists value`() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -187,7 +187,7 @@ struct JSONSettingsRepositoryAppTests {
     @Test
     func `setMenuBarStackedEnabled persists value`() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -210,7 +210,7 @@ struct JSONSettingsRepositoryAppTests {
     @Test
     func `setMenuBarStackedSize persists value`() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -362,7 +362,7 @@ struct JSONSettingsRepositoryAppTests {
         #expect(repo.receiveBetaUpdates() == true)
     }
 
-    // MARK: - Router Preferences (v7.3)
+    // MARK: - Provider preferences
 
     @Test
     func `providerPreferredModel defaults to empty`() {
@@ -375,7 +375,7 @@ struct JSONSettingsRepositoryAppTests {
     @Test
     func `setProviderPreferredModel persists value and survives reload`() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -396,35 +396,12 @@ struct JSONSettingsRepositoryAppTests {
         #expect(repo.providerPreferredModel() == ["opencode-go": "glm"])
     }
 
-    @Test
-    func `priorityCardExpanded defaults to false`() {
-        let (repo, dir) = makeRepository()
-        defer { cleanup(dir) }
-
-        #expect(repo.priorityCardExpanded() == false)
-    }
-
-    @Test
-    func `setPriorityCardExpanded persists value and survives reload`() {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
-        let fileURL = tempDir.appendingPathComponent("settings.json")
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-
-        let store = JSONSettingsStore(fileURL: fileURL)
-        let repo1 = JSONSettingsRepository(store: store)
-        repo1.setPriorityCardExpanded(true)
-
-        let repo2 = JSONSettingsRepository(store: store)
-        #expect(repo2.priorityCardExpanded() == true)
-    }
-
     // MARK: - Persistence across instances
 
     @Test
     func `values persist across separate repository instances`() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claudebar-test-\(UUID().uuidString)")
+            .appendingPathComponent("comux-test-\(UUID().uuidString)")
         let fileURL = tempDir.appendingPathComponent("settings.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 

@@ -47,7 +47,7 @@ struct AccountManagementCard: View {
                         .stroke(theme.glassBorder, lineWidth: 1)
                 )
         )
-        .confirmationDialog("Remove this account from Cortex?", isPresented: Binding(
+        .confirmationDialog("Remove this account from Comux?", isPresented: Binding(
             get: { accountToRemove != nil }, set: { if !$0 { accountToRemove = nil } }
         )) {
             if let account = accountToRemove {
@@ -56,7 +56,7 @@ struct AccountManagementCard: View {
                 }
             }
         } message: {
-            Text("Your tool profile stays intact. Only the key added in Cortex is removed from the Keychain.")
+            Text("Your tool profile stays intact. Only the key added in Comux is removed from the Keychain.")
         }
         .sheet(isPresented: $showAddSheet) {
             AccountCatalogView(model: catalog) { showAddSheet = false }

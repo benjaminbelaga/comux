@@ -2,10 +2,10 @@ import Foundation
 
 /// Parses a pasted block of labelled API keys, e.g. a notes excerpt:
 ///
-///     Workspace objects
+///     Workspace studio
 ///     oc_s…
 ///
-///     Workspace interwave
+///     Workspace acme
 ///     oc_s…
 ///
 /// A key line binds to the nearest preceding label line; a lone key takes

@@ -67,7 +67,7 @@ public struct QwenPlanUsageProbe: UsageProbe {
         let root = Self.quotaFields(in: raw)
         var quotas: [UsageQuota] = []
         // Edition 2026-09-22 dropped the weekly cap for a monthly credit envelope
-        // (bible §4.1): read whichever windows the console publishes; an absent
+        //: read whichever windows the console publishes; an absent
         // window stays absent ("non applicable"), never a synthetic 100 %.
         let windows: [(String, QuotaType, Double?)] = [
             ("per5Hour", .session, 18000), ("per1Week", .weekly, 604800),

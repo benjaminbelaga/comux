@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove keys, tokens, e-mail addresses and account names from text and screenshots. Report a security problem privately instead.
+  - type: textarea
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what you saw.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Comux version
+      placeholder: 1.0.0 (Settings > About)
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: macOS version and Mac
+      placeholder: macOS 15.5, Apple silicon
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Provider
+      placeholder: Claude, Codex, ...
+  - type: dropdown
+    attributes:
+      label: Installed with
+      options: [Homebrew, DMG, Built from source]

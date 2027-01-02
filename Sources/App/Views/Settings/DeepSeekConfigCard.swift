@@ -3,7 +3,7 @@ import Domain
 import Infrastructure
 
 /// DeepSeek provider configuration card for SettingsView.
-/// Mirrors MiniMaxConfigCard (minus the region picker) — DeepSeek has a single global endpoint.
+/// DeepSeek has a single global endpoint.
 struct DeepSeekConfigCard: View {
     let monitor: QuotaMonitor
 

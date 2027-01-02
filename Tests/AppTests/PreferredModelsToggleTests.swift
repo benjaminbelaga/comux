@@ -37,14 +37,14 @@ struct PreferredModelsToggleTests {
         #expect(ModelFamily.families(from: repo.preferredModels()[rowId] ?? []) == [.kimi])
     }
 
-    @Test("catalog provider families map to Cortex families (router-driven, v7.4b)")
+    @Test("catalog provider families map to Comux families ")
     func catalogFamilyMapping() {
         #expect(ModelFamily(catalogFamily: "zai") == .glm)
         #expect(ModelFamily(catalogFamily: "moonshot") == .kimi)
         #expect(ModelFamily(catalogFamily: "alibaba_qwen") == .qwen)
         #expect(ModelFamily(catalogFamily: "anthropic") == .claude)
         #expect(ModelFamily(catalogFamily: "openai") == .gpt)
-        #expect(ModelFamily(catalogFamily: "opencode") == nil, "no Cortex logo → dropped")
+        #expect(ModelFamily(catalogFamily: "opencode") == nil, "no Comux logo → dropped")
         #expect(ModelFamily(catalogFamily: "local") == nil)
     }
 
@@ -52,7 +52,7 @@ struct PreferredModelsToggleTests {
     func offeredFamilies() {
         #expect(ModelFamily.offered(catalogFamilies: ["zai", "moonshot", "opencode"]) == [.glm, .kimi])
         #expect(ModelFamily.offered(catalogFamilies: ["anthropic", "openai"]) == [.claude, .gpt])
-        #expect(ModelFamily.offered(catalogFamilies: []) == ModelFamily.allCases, "no router data → static set")
+        #expect(ModelFamily.offered(catalogFamilies: []) == ModelFamily.allCases, "no catalog data → static set")
         #expect(ModelFamily.offered(catalogFamilies: ["opencode", "local"]) == ModelFamily.allCases,
                 "no mapabble family → static set, never an empty picker")
     }

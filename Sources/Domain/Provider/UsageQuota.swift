@@ -63,7 +63,7 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
     /// count as a live signal (e.g. a multi-day-old manual Qwen sync, an
     /// errored provider's phantom 0%). Stale quotas still render in their row
     /// (muted), but never drive the menu-bar health glyph or the "under 10%"
-    /// alarm — a stale 0% is not a real exhaustion (Ben 2026-08-24).
+    /// alarm — a stale 0% is not a real exhaustion.
     public let isStale: Bool
 
     // MARK: - Initialization

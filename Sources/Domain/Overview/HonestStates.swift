@@ -3,15 +3,13 @@ import Foundation
 /// Typed authentication state for an account row (D tranche — honest states).
 ///
 /// Replaces the text heuristics that used to decide whether a row deserves a
-/// "Connecter" button (searching the error message for a French sentence).
-/// The state is derived from the router's own `present`/`auth_state` fields by
-/// `RouterBackedProvider` and consumed by the row presentation; a row with no
+/// "Connect" button (searching the error message for a sentence).
+/// A provider reports it and the row presentation consumes it; a row with no
 /// reporting reads `.unknown`, never fabricated healthy nor alarming.
 public enum AccountAuthState: String, Sendable, Equatable, Hashable {
     /// The account is logged in and its credentials are usable.
     case connected
-    /// The credential lineage is broken (cswap slot lost its credential,
-    /// refresh token dead) — the row offers a guided reconnect.
+    /// The credential lineage is broken (refresh token dead) — the row offers a guided reconnect.
     case reconnectRequired
     /// An enrolment/reconnect flow is currently running for this account.
     case loginInProgress
@@ -23,19 +21,11 @@ public enum AccountAuthState: String, Sendable, Equatable, Hashable {
 /// Providers that report a typed auth state per account expose it here.
 /// The dictionary is keyed like `MultiAccountProvider.accounts`'s `accountId`;
 /// accounts missing from it read as `.unknown`. Main-actor isolated like the
-/// sibling reporting protocols (`MultiAccountProvider`, `GroupErrorReporting`)
+/// sibling reporting protocols (`MultiAccountProvider`)
 /// — the state derives from @MainActor provider internals.
 @MainActor
 public protocol AccountStateReporting {
     var accountAuthStates: [String: AccountAuthState] { get }
-}
-
-/// Providers that expose a typed `error_class` per account (from the router
-/// snapshot). Keyed by `accountId`; the row maps it to a French label via
-/// `RouterErrorClass` and keeps the raw error string for the tooltip.
-@MainActor
-public protocol AccountErrorClassReporting {
-    var accountErrorClasses: [String: String] { get }
 }
 
 /// How live the row's data is — drives the fleet summary and the age badges
@@ -53,9 +43,9 @@ public enum RowDataState: Sendable, Equatable {
     case failed(reason: String?)
 }
 
-/// Menu-bar synthesis of the whole fleet ("synthèse flotte"). `.unknown` is a
-/// first-class answer: no exploitable measurement means a grey dot and an
-/// honest label, never a borrowed green or red.
+/// Menu-bar synthesis of all providers. `.unknown` is a first-class answer: no
+/// usable measurement means a grey dot and an honest label, never a borrowed
+/// green or red.
 public enum FleetAvailabilitySummary: Sendable, Equatable {
     case unknown
     /// `status` is the worst FRESH window status (stale readings never color
@@ -66,7 +56,7 @@ public enum FleetAvailabilitySummary: Sendable, Equatable {
 
     /// Menu-bar pill label. Unknown rows are surfaced when present — an
     /// unmeasured provider must not silently inflate the fleet count
-    /// (Ben 2026-09-22, honest states).
+    /// (honest states).
     public var headerLabel: String {
         switch self {
         case .unknown:

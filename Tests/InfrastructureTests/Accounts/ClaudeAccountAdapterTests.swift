@@ -10,13 +10,12 @@ struct ClaudeAccountAdapterTests {
 
     private static func fixtureDescriptor(
         email: String? = nil,
-        profilePath: String = "/tmp/claudebar-test/profile"
+        profilePath: String = "/tmp/comux-test/profile"
     ) -> AccountDescriptor {
         AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!,
             providerId: "claude", label: "Personal",
             profile: .claudeConfigDir(profilePath),
-            source: .router,
             verifiedIdentity: email.map {
                 VerifiedIdentity(
                     email: $0, orgId: nil, orgName: nil,
@@ -88,8 +87,7 @@ struct ClaudeAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "personal@example.com",
-            targetSource: .router
+            expectedIdentityEmail: "personal@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         #expect(states.count >= 5)
@@ -123,8 +121,7 @@ struct ClaudeAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "pre@example.com",
-            targetSource: .router
+            expectedIdentityEmail: "pre@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         #expect(await launcher.loginCallsNow() == 0, "Fast path must skip terminal launch")
@@ -154,8 +151,7 @@ struct ClaudeAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "personal@example.com",
-            targetSource: .router
+            expectedIdentityEmail: "personal@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard let last = states.last else {
@@ -187,8 +183,7 @@ struct ClaudeAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "personal@example.com",
-            targetSource: .router
+            expectedIdentityEmail: "personal@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard let last = states.last else {
@@ -218,15 +213,14 @@ struct ClaudeAccountAdapterTests {
             pollTimeout: 0.5
         )
         let intent = EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(),
-            targetSource: .router
+            descriptor: Self.fixtureDescriptor()
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard case let .failed(_, error) = states.last else {
             Issue.record("expected failed at end"); return
         }
         if case let .profileCollision(path) = error {
-            #expect(path == "/tmp/claudebar-test/profile")
+            #expect(path == "/tmp/comux-test/profile")
         } else {
             Issue.record("expected profileCollision, got \(error)")
         }
@@ -249,10 +243,9 @@ struct ClaudeAccountAdapterTests {
         let descriptor = AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-0000000000B1")!,
             providerId: "claude", label: "x",
-            profile: .none,
-            source: .router
+            profile: .none
         )
-        let intent = EnrolmentIntent(descriptor: descriptor, targetSource: .router)
+        let intent = EnrolmentIntent(descriptor: descriptor)
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard case let .failed(_, error) = states.last else {
             Issue.record("expected failed"); return
@@ -275,8 +268,7 @@ struct ClaudeAccountAdapterTests {
             pollTimeout: 0.02
         )
         let intent = EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(),
-            targetSource: .router
+            descriptor: Self.fixtureDescriptor()
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard case let .failed(_, error) = states.last else {
@@ -321,14 +313,14 @@ struct ClaudeAccountAdapterTests {
     func verifyIdentityWrongProfile() async throws {
         struct Probe: ClaudeAuthStatusProbing {
             func authStatus(configDirectory: String) async -> ClaudeAuthStatus? {
-                ClaudeAuthStatus(loggedIn: true, email: "x@y.fr")
+                ClaudeAuthStatus(loggedIn: true, email: "x@example.com")
             }
         }
         let adapter = ClaudeAccountAdapter(
             authStatusProbe: Probe(),
             terminalLauncher: StubLauncher()
         )
-        let v = try await adapter.verifyIdentity(profile: .routerAlias("WORK"))
+        let v = try await adapter.verifyIdentity(profile: .bailianProfile("WORK"))
         #expect(v == nil)
     }
 

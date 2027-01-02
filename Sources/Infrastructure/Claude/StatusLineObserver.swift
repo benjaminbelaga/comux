@@ -3,7 +3,7 @@ import Network
 import Domain
 
 /// Localhost-only HTTP observer that receives `ClaudeRateLimitObservation`s
-/// POSTed by the `cortex-statusline.sh` shim. Stores the latest observation
+/// POSTed by the `comux-app-statusline.sh` shim. Stores the latest observation
 /// per config directory in memory; consumers (`ClaudeStatusLineProbe`) read
 /// synchronously.
 ///
@@ -26,12 +26,12 @@ public final class StatusLineObserver: @unchecked Sendable {
     public static let shared = StatusLineObserver()
 
     private let defaultPort: UInt16
-    private let queue = DispatchQueue(label: "fr.yoyaku.cortex.statusline-observer")
+    private let queue = DispatchQueue(label: "app.comux.Comux.statusline-observer")
     private var listener: NWListener?
     private var observations: [String: ClaudeRateLimitObservation] = [:]
     public private(set) var actualPort: UInt16 = 0
     /// Port-file persistence seam. Production writes
-    /// `~/.claude/cortex-statusline-port`; tests inject no-ops so a lifecycle
+    /// `~/.claude/comux-app-statusline-port`; tests inject no-ops so a lifecycle
     /// test never touches the real home.
     private let portWriter: (Int) throws -> Void
     private let portRemover: () -> Void
@@ -236,11 +236,11 @@ public final class StatusLineObserver: @unchecked Sendable {
 
 /// Discovers the StatusLineObserver port to the shim. Lives separately from
 /// `PortDiscovery` so the shim reads its own file
-/// (`~/.claude/cortex-statusline-port`) without ever touching the hook port.
+/// (`~/.claude/comux-app-statusline-port`) without ever touching the hook port.
 public enum StatusLinePortDiscovery {
     public static var portFilePath: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return "\(home)/.claude/cortex-statusline-port"
+        return "\(home)/.claude/comux-app-statusline-port"
     }
 
     public static func writePort(_ port: Int) throws {

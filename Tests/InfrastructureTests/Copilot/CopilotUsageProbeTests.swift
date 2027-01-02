@@ -30,7 +30,7 @@ struct CopilotUsageProbeTests {
         lastUsagePeriodMonth: Int? = nil,
         lastUsagePeriodYear: Int? = nil
     ) -> UserDefaultsProviderSettingsRepository {
-        let suiteName = "com.claudebar.test.\(UUID().uuidString)"
+        let suiteName = "app.comux.Comux.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         let repo = UserDefaultsProviderSettingsRepository(userDefaults: defaults)
         repo.setEnabled(true, forProvider: "copilot")

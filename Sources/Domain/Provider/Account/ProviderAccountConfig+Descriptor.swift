@@ -12,9 +12,7 @@ public extension ProviderAccountConfig {
         public static let claudeConfigDir = "claudeConfigDir"
         public static let codexHome = "codexHome"
         public static let bailianProfile = "bailianProfile"
-        public static let routerAlias = "routerAlias"
         public static let uuid = "accountUUID"
-        public static let source = "source"
         public static let visibility = "visibility"
         public static let sortOrder = "sortOrder"
         public static let verifiedEmail = "verifiedEmail"
@@ -24,14 +22,9 @@ public extension ProviderAccountConfig {
         public static let verifiedBy = "verifiedBy"
     }
 
-    /// Reads a descriptor from this config. `source` defaults to `.router` when a
-    /// router alias is present and `.native` otherwise, matching the migration
-    /// rule, so a pre-descriptor account is interpreted consistently.
+    /// Reads a descriptor from this config.
     func descriptor(providerId: String) -> AccountDescriptor {
         let pc = probeConfig
-        let storedSource = pc[DescriptorKeys.source].flatMap(AccountSource.init(rawValue:))
-        let source = storedSource
-            ?? (pc[DescriptorKeys.routerAlias] != nil ? .router : .native)
 
         let profile: ProfileReference
         if let codex = pc[DescriptorKeys.codexHome] {
@@ -40,8 +33,6 @@ public extension ProviderAccountConfig {
             profile = .claudeConfigDir(claude)
         } else if let bailian = pc[DescriptorKeys.bailianProfile] {
             profile = .bailianProfile(bailian)
-        } else if let alias = pc[DescriptorKeys.routerAlias] {
-            profile = .routerAlias(alias)
         } else {
             profile = .none
         }
@@ -72,7 +63,6 @@ public extension ProviderAccountConfig {
             providerId: providerId,
             label: label,
             profile: profile,
-            source: source,
             visibility: visibility,
             verifiedIdentity: identity,
             sortOrder: sortOrder
@@ -104,7 +94,6 @@ public extension ProviderAccountConfig {
         pc[DescriptorKeys.claudeConfigDir] = nil
         pc[DescriptorKeys.codexHome] = nil
         pc[DescriptorKeys.bailianProfile] = nil
-        // routerAlias is preserved when it is the profile; otherwise cleared.
         switch descriptor.profile {
         case let .claudeConfigDir(path):
             pc[DescriptorKeys.claudeConfigDir] = path
@@ -112,13 +101,10 @@ public extension ProviderAccountConfig {
             pc[DescriptorKeys.codexHome] = path
         case let .bailianProfile(name):
             pc[DescriptorKeys.bailianProfile] = name
-        case let .routerAlias(alias):
-            pc[DescriptorKeys.routerAlias] = alias
         case .none:
             break
         }
         pc[DescriptorKeys.uuid] = descriptor.uuid.uuidString
-        pc[DescriptorKeys.source] = descriptor.source.rawValue
         pc[DescriptorKeys.visibility] = descriptor.visibility.rawValue
         pc[DescriptorKeys.sortOrder] = String(descriptor.sortOrder)
 

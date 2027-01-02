@@ -2,10 +2,10 @@ import Foundation
 
 /// What the menu-bar glyph shows.
 ///
-/// Cortex = LLM only (Ben 2026-08-24): the glyph is a static stylized brain
+/// Comux = LLM only: the glyph is a static stylized brain
 /// whose tint reflects overall quota health. The cat animation stays RunCat's
 /// job (CPU/system) — features are kept separate. Raw values remain "cat" /
-/// "catAndText" so an existing `~/.claudebar/settings.json` still decodes.
+/// "catAndText" so an existing `~/.comux/settings.json` still decodes.
 public enum MenuBarGlyphMode: String, Sendable, CaseIterable, Identifiable {
     case text
     case brain = "cat"
@@ -15,9 +15,9 @@ public enum MenuBarGlyphMode: String, Sendable, CaseIterable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .text: return "Texte"
-        case .brain: return "Cerveau"
-        case .brainAndText: return "Cerveau + texte"
+        case .text: return "Text"
+        case .brain: return "Brain"
+        case .brainAndText: return "Brain + text"
         }
     }
 

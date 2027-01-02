@@ -1,48 +1,48 @@
 import Foundation
 import Domain
 
-/// Source de sessions **cmux** — l'app de workspaces/terminaux. Lecture seule du
-/// fichier d'état de session, sans jamais lancer l'app ni parler à son socket.
+/// **cmux** session source (a workspace and terminal app). Read-only access to its
+/// session state file, never launching the app or talking to its socket.
 ///
-/// Ce que la recon a prouvé (2026-09-20, poste de Ben) : cmux persiste son état
-/// vivant dans
-///   `~/Library/Application Support/cmux/session-com.cmuxterm.app.json`
-/// dont la forme est `windows[] → tabManager.workspaces[] → panels[]` :
-///   • chaque workspace porte `workspaceId`, `currentDirectory`, `customTitle`
-///     et `processTitle` (le titre du processus du pane focalisé — ex.
-///     « ⌘ Command Code · yoyaku · deepseek-v4-flash-(latest) ») ;
-///   • chaque panel (pane) porte `id`, `stableSurfaceId`, `type`
-///     (`terminal`/`browser`/`filepreview`), `title`, `directory` et
+/// cmux persists its live state in
+/// `~/Library/Application Support/cmux/session-com.cmuxterm.app.json`, shaped as
+/// `windows[] → tabManager.workspaces[] → panels[]`:
+///   • each workspace has `workspaceId`, `currentDirectory`, `customTitle` and
+///     `processTitle` (the focused pane's process title, e.g.
+///     "⌘ Command Code · acme · deepseek-v4-flash-(latest)");
+///   • each panel (pane) has `id`, `stableSurfaceId`, `type`
+///     (`terminal`/`browser`/`filepreview`), `title`, `directory` and
 ///     `terminal.workingDirectory`.
 ///
-/// Un pane **terminal** présent dans cet état est une session ouverte
-/// (`activity: .open`), avec son dossier (`directory`) et son libellé (`title`).
-/// La fraîcheur du fichier sert de preuve de vie : cmux n'écrit aucun PID
-/// sur disque, et son socket de contrôle est protégé par mot de passe — on ne
-/// s'y connecte donc pas. Un état trop vieux pour prouver la vie n'est jamais
-/// présenté comme « ouvert » : il reste `.unknown`.
+/// A **terminal** pane present in that state is an open session
+/// (`activity: .open`), with its folder and title. The file's freshness is the
+/// proof of life: cmux writes no PID to disk and its control socket is password
+/// protected. A state too old to prove life is never shown as open: it stays
+/// `.unknown`.
 ///
-/// Rien n'est inventé : les panes `browser`/`filepreview` ne sont pas des
-/// sessions terminal et sont écartés ; l'absence du fichier est rapportée comme
-/// échec, jamais comme un faux zéro.
+/// Nothing is invented: `browser`/`filepreview` panes are dropped, and a missing
+/// file is reported as a failure, never as a false zero.
 public struct CmuxSessionSource: SessionSource {
 
     public let toolId = "cmux"
 
-    /// Au-delà de ce délai, l'état de session ne prouve plus qu'un pane est
-    /// ouvert : il redevient `.unknown` (jamais « fermé »). cmux réécrit ce
-    /// fichier à chaque changement ; la fenêtre est volontairement large.
+    /// cmux is shown only on a Mac where it has written its session state.
+    public static func isInstalled(snapshotPath: String = CmuxSessionSource.defaultSnapshotPath()) -> Bool {
+        FileManager.default.fileExists(atPath: snapshotPath)
+    }
+
+    /// Past this delay the session state no longer proves a pane is open: it becomes
+    /// `.unknown` again (never "closed"). cmux rewrites the file on every change; the
+    /// window is deliberately wide.
     public static let livenessWindow: TimeInterval = 30 * 60
 
-    /// Une entrée de statut `Running` prouve qu'un agent travaille dans le
-    /// workspace : l'intégration agent de cmux écrit `Running` au début d'un
-    /// tour et `Idle` à la fin. Au-delà de cette fenêtre, un `Running` jamais
-    /// effacé (arrêt brutal) ne vaut plus « en travail » — la session reste
-    /// ouverte, jamais gonflée en faux travail.
+    /// A `Running` status entry proves an agent is working in the workspace: cmux's
+    /// agent integration writes `Running` at the start of a turn and `Idle` at the
+    /// end. Past this window a `Running` never cleared (crash) no longer counts as
+    /// working; the session stays open.
     public static let workingWindow: TimeInterval = 60 * 60
 
-    /// Le fichier d'état reste petit (quelques centaines de Ko) ; on borne tout
-    /// de même la lecture.
+    /// The state file stays small (a few hundred KB); the read is bounded anyway.
     static let maxSnapshotBytes = 8 * 1024 * 1024
 
     private let snapshotPath: String
@@ -58,8 +58,8 @@ public struct CmuxSessionSource: SessionSource {
 
     // MARK: - Defaults
 
-    /// `~/Library/Application Support/cmux/session-<bundle-id>.json`, le
-    /// bundle id de l'app étant `com.cmuxterm.app`.
+    /// `~/Library/Application Support/cmux/session-<bundle-id>.json`, the app's
+    /// bundle id being `com.cmuxterm.app`.
     public static func defaultSnapshotPath(
         home: String = NSHomeDirectory(),
         bundleId: String = "com.cmuxterm.app"
@@ -79,7 +79,7 @@ public struct CmuxSessionSource: SessionSource {
             return SessionSourceReport(
                 toolId: toolId,
                 observations: [],
-                failure: "état de session cmux introuvable (\(snapshotPath))"
+                failure: "cmux session state not found"
             )
         }
         let modifiedAt = attributes[.modificationDate] as? Date
@@ -91,7 +91,7 @@ public struct CmuxSessionSource: SessionSource {
             return SessionSourceReport(
                 toolId: toolId,
                 observations: [],
-                failure: "état de session cmux illisible (\(snapshotPath))"
+                failure: "cmux session state unreadable (\(snapshotPath))"
             )
         }
 
@@ -116,8 +116,8 @@ public struct CmuxSessionSource: SessionSource {
             for workspace in workspaces {
                 let workspaceDirectory = workspace["currentDirectory"] as? String
                 let processTitle = workspace["processTitle"] as? String
-                // `Running` (frais) = un agent travaille dans ce workspace ; il
-                // prime alors sur le simple « ouvert » de ses panes terminaux.
+                // A fresh `Running` means an agent works in this workspace; it wins over the
+                // plain "open" of its terminal panes.
                 let isWorking = isLive && isWorkspaceWorking(workspace, now: now)
                 guard let panels = workspace["panels"] as? [[String: Any]] else { continue }
                 for panel in panels {
@@ -133,14 +133,11 @@ public struct CmuxSessionSource: SessionSource {
                         directory: (panel["directory"] as? String)
                             ?? (terminal?["workingDirectory"] as? String)
                             ?? workspaceDirectory,
-                        // Best-effort : le modèle n'existe que dans le libellé du
-                        // pane focalisé (« … · <modèle> »).
+                        // Best effort: the model only exists in the focused pane's title ("… · <model>").
                         model: modelToken(from: title) ?? modelToken(from: processTitle),
                         updatedAt: updatedAt,
-                        // Un pane présent dans l'état vivant est « ouvert » ;
-                        // si un agent y travaille (statut `Running` frais), il
-                        // est « en travail » ; un état trop vieux pour le
-                        // prouver reste `.unknown`.
+                        // A pane present in the live state is open; working if an agent runs in it
+                        // (fresh `Running` status); a state too old to prove it stays `.unknown`.
                         activity: !isLive ? .unknown : (isWorking ? .working : .open),
                         isSubagent: false
                     )
@@ -151,9 +148,9 @@ public struct CmuxSessionSource: SessionSource {
         return order.compactMap { byPane[$0] }
     }
 
-    /// Un workspace travaille si une de ses entrées de statut vaut `Running` et
-    /// est fraîche. Les entrées sans horodatage exploitable sont ignorées :
-    /// sans preuve de fraîcheur, jamais de faux « en travail ».
+    /// A workspace is working when one of its status entries is `Running` and fresh.
+    /// Entries without a usable timestamp are ignored: without proof of freshness,
+    /// never a false "working".
     private static func isWorkspaceWorking(_ workspace: [String: Any], now: Date) -> Bool {
         guard let entries = workspace["statusEntries"] as? [[String: Any]] else { return false }
         return entries.contains { entry in
@@ -163,14 +160,14 @@ public struct CmuxSessionSource: SessionSource {
         }
     }
 
-    /// Extrait le dernier segment « · <modèle> » d'un titre de pane/processus,
-    /// sans jamais le deviner quand il n'y a pas de séparateur.
+    /// Extracts the last "· <model>" segment of a pane or process title, never guessing
+    /// when there is no separator.
     private static func modelToken(from title: String?) -> String? {
         guard let title, title.contains("·") else { return nil }
         guard let last = title.split(separator: "·").last?.trimmingCharacters(in: .whitespaces),
               !last.isEmpty else { return nil }
-        // Un identifiant de modèle porte un chiffre ou un tiret (« v4 », « gpt-4 ») :
-        // un simple mot (« yoyaku ») n'est jamais pris pour un modèle.
+        // A model identifier carries a digit or a dash ("v4", "gpt-4"): a plain word is
+        // never taken for a model.
         let looksLikeModel = last.contains("-") || last.contains(where: \.isNumber)
         return looksLikeModel ? last : nil
     }

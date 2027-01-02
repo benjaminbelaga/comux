@@ -1,11 +1,11 @@
 import Testing
 import Foundation
-@testable import Cortex
+@testable import Comux
 @testable import Domain
 
-/// A session source that failed to read must not surface as a fabricated zero:
-/// its counters render "—" (unknown), while a source that read fine keeps its
-/// real count — including a legitimate 0 ("jamais un faux zéro").
+/// A session source that failed to read must not surface as a fabricated zero: its
+/// counters render "—" (unknown), while a source that read fine keeps its real
+/// count, including a legitimate 0.
 @Suite("Sessions activity counters — honest zero")
 @MainActor
 struct SessionsCounterPresentationTests {

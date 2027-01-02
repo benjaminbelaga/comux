@@ -15,7 +15,7 @@ struct MenuBarPane: View {
     var body: some View {
         SettingsPane(
             title: "Menu Bar",
-            subtitle: "What Cortex shows in the macOS status bar."
+            subtitle: "What Comux shows in the macOS status bar."
         ) {
             SettingsCard {
                 SettingsFieldLabel(text: "MENU BAR ICON")

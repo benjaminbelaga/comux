@@ -35,18 +35,43 @@ public struct CLICompletionRule: Sendable, Equatable {
 
     /// The rule for `claude /usage`.
     ///
+    /// Ready markers name the SETTLED panel, never the account's window labels:
+    /// the CLI paints a bare « Current session » before its bars, so the label
+    /// alone stays pending until a real bar (« % used ») arrives.
+    ///
+    /// A quota line is only ready when it carries a real percentage: CLI
+    /// v2.1.318 draws « Current week (all models) / N% used » and, for an
+    /// account with no 5-hour meter, **no** « Current session » row at all
+    /// (verified on live captures 2026-11-04: the settled screen has the
+    /// weekly bars and the words « Current session » never appear). Anchoring
+    /// readiness on « Current session » therefore held every run to the
+    /// timeout on such accounts.
+    ///
     /// Ready markers cover both outcomes so a stalled or rate-limited endpoint
     /// ends the wait as soon as the CLI says so, instead of holding the run open
     /// until the probe timeout.
     public static let claudeUsage = CLICompletionRule(
-        pendingMarkers: ["Loading usage data"],
+        // « running SessionStart hooks… 3/18 » precedes the command itself: a
+        // capture that stops there never saw /usage run (2026-10-12).
+        // The echoed `/usage` stays pending until the Usage tab settles: 16 of
+        // 20 failed captures (10–12/10) stopped at « ❯ /usage » + spinner. Safe
+        // only because the rule reads the screen text, where the ready markers
+        // do match (#186 held every probe to the timeout on raw bytes; #188).
+        pendingMarkers: ["Loading usage data", "running SessionStart hooks", "/usage"],
         readyMarkers: [
-            "Current session",
+            // A drawn quota bar — the panel has data, whichever windows the
+            // account actually has. A bare section TITLE is deliberately not a
+            // marker: this rule's contract is that readiness means the data is
+            // there, and the section label is painted before its bars.
             "% used",
             "% left",
             "rate limited",
             "Error:",
             "/usage is only available",
+            // Error screens end the wait too, now that the echo is pending.
+            "API Error",
+            "Please run /login",
+            "Unable to connect",
         ]
     )
 }

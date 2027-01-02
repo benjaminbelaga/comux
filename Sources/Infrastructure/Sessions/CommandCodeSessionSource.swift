@@ -1,36 +1,32 @@
 import Foundation
 import Domain
 
-/// Source de sessions **Command Code** (`cmd`) — lecture seule, bornée, sans
-/// jamais lancer l'outil pour le détecter.
+/// **Command Code** (`cmd`) session source: read-only and bounded, never launching
+/// the tool to detect it.
 ///
-/// Ce que la recon a prouvé (2026-09-20, poste de Ben) :
-///   • `~/.commandcode/projects/<cwd-encodé>/<session>.jsonl` — le transcript :
-///     la première ligne est un en-tête `{"type":"session","id":…,"cwd":…,
-///     "timestamp":…}` ; les lignes suivantes sont des `message` (le `model`,
-///     `usage` et `effort` apparaissent sur les tours assistant) et des
-///     `compaction`.
-///   • `…/<session>.meta.json` — `title`, parfois `model`, et, pour une session
-///     dérivée (fork), `parentSessionId` + `forkedAt`.
-///   • `…/<session>.checkpoints.jsonl` — points de reprise, ignorés ici.
+/// Layout it reads:
+///   • `~/.commandcode/projects/<encoded-cwd>/<session>.jsonl`, the transcript:
+///     the first line is a header `{"type":"session","id":…,"cwd":…,"timestamp":…}`;
+///     the following lines are `message` (with `model`, `usage` and `effort` on
+///     assistant turns) and `compaction`.
+///   • `…/<session>.meta.json`: `title`, sometimes `model`, and for a fork
+///     `parentSessionId` + `forkedAt`.
+///   • `…/<session>.checkpoints.jsonl`: resume points, ignored here.
 ///
-/// Il n'existe **aucune** trace de processus vivant par session : ni PID, ni
-/// fichier de verrou (seul le planificateur cron a un bail, `cron/scheduler-
-/// lease.json`). L'état « ouverte » n'est donc jamais deviné : une activité
-/// fraîche (< 2 min) vaut `.working`, la fenêtre 24 h vaut `.recent`, plus
-/// ancien vaut `.unknown` — jamais « fermée ». Un fichier illisible/illégal est
-/// ignoré sans faire tomber le lot ; un répertoire absent est rapporté comme
-/// échec, jamais comme un faux zéro.
+/// There is no live-process trace per session, neither PID nor lock file. The
+/// "open" state is therefore never guessed: fresh activity (< 2 min) is
+/// `.working`, the 24 h window is `.recent`, older is `.unknown`, never "closed".
+/// An unreadable file is skipped; a missing folder is reported as a failure.
 public struct CommandCodeSessionSource: SessionSource {
 
     public let toolId = "commandcode"
 
-    /// Fenêtre d'historique retenue (alignée sur OpenCode).
+    /// History window kept (aligned with OpenCode).
     public static let historyWindow: TimeInterval = 24 * 60 * 60
-    /// Une session touchée dans ce délai est « en travail » (activité récente).
+    /// A session touched within this delay is working (recent activity).
     public static let workingWindow: TimeInterval = 120
 
-    /// Bornes de lecture : jamais plus de ces octets par fichier.
+    /// Read bounds: never more than these bytes per file.
     static let headBytes = 64 * 1024
     static let tailBytes = 64 * 1024
     static let metaMaxBytes = 512 * 1024
@@ -62,10 +58,9 @@ public struct CommandCodeSessionSource: SessionSource {
         return (home as NSString).appendingPathComponent(".commandcode/projects")
     }
 
-    /// Même dossier de suivi que le plugin OpenCode (`tmux-assistant-resurrect`).
-    /// Aucun traceur `commandcode-*.json` n'y existe aujourd'hui : la recon l'a
-    /// vérifié. Le chemin reste injectable pour que les tests n'approchent
-    /// jamais les données vivantes.
+    /// Same tracker folder as the OpenCode plugin (`tmux-assistant-resurrect`). No
+    /// `commandcode-*.json` tracker exists there today. The path stays injectable so
+    /// tests never touch live data.
     public static func defaultTrackerDirectory(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> String {
@@ -73,7 +68,7 @@ public struct CommandCodeSessionSource: SessionSource {
         return (base as NSString).appendingPathComponent("tmux-assistant-resurrect")
     }
 
-    /// `kill(pid, 0)` : vivant si le signal passe, ou si EPERM.
+    /// `kill(pid, 0)`: alive when the signal passes, or on EPERM.
     public static let defaultProcessAlive: @Sendable (Int32) -> Bool = { pid in
         guard pid > 0 else { return false }
         if kill(pid, 0) == 0 { return true }
@@ -95,7 +90,7 @@ public struct CommandCodeSessionSource: SessionSource {
             return SessionSourceReport(
                 toolId: toolId,
                 observations: [],
-                failure: "répertoire de sessions Command Code introuvable (\(projectsDirectory))"
+                failure: "Command Code sessions folder not found"
             )
         }
 
@@ -106,7 +101,7 @@ public struct CommandCodeSessionSource: SessionSource {
             return SessionSourceReport(
                 toolId: toolId,
                 observations: [],
-                failure: "répertoire des sessions Command Code illisible (\(error))"
+                failure: "Command Code sessions folder unreadable (\(error))"
             )
         }
 
@@ -125,7 +120,7 @@ public struct CommandCodeSessionSource: SessionSource {
                 guard scanned < Self.maxFilesScan else { break }
                 scanned += 1
                 let stem = (file as NSString).deletingPathExtension
-                guard bySession[stem] == nil else { continue }   // dédup par id natif
+                guard bySession[stem] == nil else { continue }   // dedup by native id
                 let transcript = (projectPath as NSString).appendingPathComponent(file)
                 if let observation = observation(
                     sessionId: stem,
@@ -136,7 +131,7 @@ public struct CommandCodeSessionSource: SessionSource {
                 ) {
                     bySession[stem] = observation
                 }
-                // Un fichier illisible/illégal est simplement sauté : le lot continue.
+                // An unreadable file is simply skipped: the batch goes on.
             }
         }
 
@@ -166,13 +161,12 @@ public struct CommandCodeSessionSource: SessionSource {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: transcriptPath) else {
             return nil
         }
-        // Un transcript sans en-tête `type:session` n'est pas une session :
-        // on le saute (ligne illégale, fichier tronqué) sans tuer le lot.
+        // A transcript without a `type:session` header is not a session: skip it (broken
+        // line, truncated file) without killing the batch.
         guard let header = Self.firstSessionHeader(url: transcriptURL) else { return nil }
         let updatedAt = attributes[.modificationDate] as? Date
 
-        // Modèle : `meta.json` d'abord, sinon dernier `model` vu dans une
-        // fenêtre de queue (borné).
+        // Model: `meta.json` first, else the last `model` seen in a bounded tail window.
         let meta = Self.readJSONObject(url: URL(fileURLWithPath: metaPath), maxBytes: Self.metaMaxBytes)
         let model = (meta?["model"] as? String) ?? Self.lastModel(url: transcriptURL)
 
@@ -189,9 +183,9 @@ public struct CommandCodeSessionSource: SessionSource {
             activity = .unknown
         }
 
-        // Sous-session signalée par les données : `meta.json` porte
-        // `parentSessionId` (+ `forkedAt`) — Command Code n'expose pas de
-        // marqueur « sous-agent » distinct, on signale la filiation telle quelle.
+        // Sub-session reported by the data: `meta.json` carries `parentSessionId` (and
+        // `forkedAt`). Command Code has no separate subagent marker, so the lineage is
+        // reported as is.
         let parentId = (meta?["parentSessionId"] as? String)?.trimmingCharacters(in: .whitespaces)
         let isSubagent = parentId?.isEmpty == false
 
@@ -216,7 +210,7 @@ public struct CommandCodeSessionSource: SessionSource {
         }
     }
 
-    // MARK: - Liveness (optionnelle — aucun traceur présent aujourd'hui)
+    // MARK: - Liveness (optional: no tracker exists today)
 
     private func liveSessionIDs() -> Set<String> {
         let fm = FileManager.default
@@ -242,7 +236,7 @@ public struct CommandCodeSessionSource: SessionSource {
         let title: String?
     }
 
-    /// Première ligne `type:session` rencontrée dans la fenêtre de tête.
+    /// First `type:session` line found in the head window.
     private static func firstSessionHeader(url: URL) -> Header? {
         guard let data = readWindow(url: url, maxBytes: headBytes, fromEnd: false) else { return nil }
         for object in jsonLines(in: data) where (object["type"] as? String) == "session" {
@@ -251,8 +245,8 @@ public struct CommandCodeSessionSource: SessionSource {
         return nil
     }
 
-    /// Dernier `model` non vide dans la fenêtre de queue (le tour assistant le
-    /// plus récent porte le modèle observé).
+    /// Last non-empty `model` in the tail window (the latest assistant turn carries the
+    /// observed model).
     private static func lastModel(url: URL) -> String? {
         guard let data = readWindow(url: url, maxBytes: tailBytes, fromEnd: true) else { return nil }
         var model: String?
@@ -280,7 +274,7 @@ public struct CommandCodeSessionSource: SessionSource {
         return objects
     }
 
-    /// Lit au plus `maxBytes` au début ou à la fin d'un fichier (jamais tout).
+    /// Reads at most `maxBytes` from the start or the end of a file (never all of it).
     private static func readWindow(url: URL, maxBytes: Int, fromEnd: Bool) -> Data? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }

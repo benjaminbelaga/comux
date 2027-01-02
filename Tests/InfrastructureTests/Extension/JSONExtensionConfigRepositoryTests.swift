@@ -7,19 +7,12 @@ import Testing
 struct JSONExtensionConfigRepositoryTests {
     // MARK: - Fixture
 
-    /// In-memory credential store. `refusesWrites` models an ad-hoc-signed build whose
-    /// Keychain write is rejected: `save` is a no-op and `get` never returns it.
+    /// In-memory credential store.
     private final class InMemoryCredentialStore: CredentialRepository, @unchecked Sendable {
         private let lock = NSLock()
         private var values: [String: String] = [:]
-        private let refusesWrites: Bool
-
-        init(refusesWrites: Bool = false) {
-            self.refusesWrites = refusesWrites
-        }
 
         func save(_ value: String, forKey key: String) {
-            guard !refusesWrites else { return }
             lock.withLock { values[key] = value }
         }
 
@@ -40,39 +33,28 @@ struct JSONExtensionConfigRepositoryTests {
     private struct Fixture {
         let store: JSONExtensionConfigRepository
         let dir: URL
-        let suiteName: String
-        let defaults: UserDefaults
         let credentials: InMemoryCredentialStore
     }
 
-    private func makeFixture(refusesWrites: Bool = false) -> Fixture {
+    private func makeFixture() -> Fixture {
         let tempDir = FileManager.default.temporaryDirectory
-            .appending(path: "claudebar-test-\(UUID().uuidString)")
+            .appending(path: "comux-test-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
-        let suiteName = "com.claudebar.test.\(UUID().uuidString)"
-        let credentials = InMemoryCredentialStore(refusesWrites: refusesWrites)
+        let credentials = InMemoryCredentialStore()
         let store = JSONExtensionConfigRepository(
             settingsStore: JSONSettingsStore(fileURL: tempDir.appending(path: "settings.json")),
-            credentialStore: credentials,
-            userDefaultsSuiteName: suiteName
+            credentialStore: credentials
         )
         return Fixture(
             store: store,
             dir: tempDir,
-            suiteName: suiteName,
-            defaults: UserDefaults(suiteName: suiteName)!,
             credentials: credentials
         )
     }
 
     private func cleanup(_ fixture: Fixture) {
         try? FileManager.default.removeItem(at: fixture.dir)
-        UserDefaults(suiteName: fixture.suiteName)?.removePersistentDomain(forName: fixture.suiteName)
-    }
-
-    private func legacyKey(extensionId: String, fieldId: String) -> String {
-        "com.claudebar.credentials.ext-\(extensionId)-\(fieldId)"
     }
 
     // MARK: - Non-Secret Values
@@ -124,7 +106,7 @@ struct JSONExtensionConfigRepositoryTests {
     // MARK: - Secret Values
 
     @Test
-    func `secret round-trips through the credential store, not UserDefaults`() {
+    func `secret round-trips through the credential store`() {
         let fixture = makeFixture()
         defer { cleanup(fixture) }
 
@@ -132,7 +114,6 @@ struct JSONExtensionConfigRepositoryTests {
 
         #expect(fixture.store.secretValue(forFieldId: "apiKey", extensionId: "openrouter") == "sk-secret-123")
         #expect(fixture.credentials.get(forKey: "ext-openrouter-apiKey") == "sk-secret-123")
-        #expect(fixture.defaults.string(forKey: legacyKey(extensionId: "openrouter", fieldId: "apiKey")) == nil)
     }
 
     @Test
@@ -146,50 +127,16 @@ struct JSONExtensionConfigRepositoryTests {
     }
 
     @Test
-    func `migrates a legacy UserDefaults secret on first read and clears the legacy key`() {
-        let fixture = makeFixture()
-        defer { cleanup(fixture) }
-
-        fixture.defaults.set("legacy-secret", forKey: legacyKey(extensionId: "openrouter", fieldId: "apiKey"))
-
-        let value = fixture.store.secretValue(forFieldId: "apiKey", extensionId: "openrouter")
-
-        #expect(value == "legacy-secret")
-        #expect(fixture.credentials.get(forKey: "ext-openrouter-apiKey") == "legacy-secret")
-        #expect(fixture.defaults.string(forKey: legacyKey(extensionId: "openrouter", fieldId: "apiKey")) == nil)
-    }
-
-    @Test
-    func `keeps and returns a legacy secret when the credential store refuses the write`() {
-        let fixture = makeFixture(refusesWrites: true)
-        defer { cleanup(fixture) }
-
-        fixture.defaults.set("legacy-secret", forKey: legacyKey(extensionId: "openrouter", fieldId: "apiKey"))
-
-        let firstRead = fixture.store.secretValue(forFieldId: "apiKey", extensionId: "openrouter")
-        // A second read must still work, without the store ever taking the value.
-        let secondRead = fixture.store.secretValue(forFieldId: "apiKey", extensionId: "openrouter")
-
-        #expect(firstRead == "legacy-secret")
-        #expect(secondRead == "legacy-secret")
-        #expect(fixture.credentials.get(forKey: "ext-openrouter-apiKey") == nil)
-        #expect(fixture.defaults.string(forKey: legacyKey(extensionId: "openrouter", fieldId: "apiKey")) == "legacy-secret")
-    }
-
-    @Test
     func `removes secret when set to nil`() {
         let fixture = makeFixture()
         defer { cleanup(fixture) }
 
         fixture.store.setSecretValue("secret", forFieldId: "token", extensionId: "test")
-        // A stale plaintext copy must go too.
-        fixture.defaults.set("legacy", forKey: legacyKey(extensionId: "test", fieldId: "token"))
 
         fixture.store.setSecretValue(nil, forFieldId: "token", extensionId: "test")
 
         #expect(fixture.store.secretValue(forFieldId: "token", extensionId: "test") == nil)
         #expect(fixture.credentials.get(forKey: "ext-test-token") == nil)
-        #expect(fixture.defaults.string(forKey: legacyKey(extensionId: "test", fieldId: "token")) == nil)
     }
 
     // MARK: - All Values (for env var injection)

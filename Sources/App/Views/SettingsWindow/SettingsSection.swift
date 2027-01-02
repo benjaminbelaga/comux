@@ -40,7 +40,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: ["launch", "login", "overview", "daily usage", "burn rate", "threshold"]
         case .appearance: ["theme", "dark", "light", "cli", "christmas", "import"]
         case .menuBar: ["percentage", "duration", "quota display", "stacked", "status bar"]
-        case .providers: ["claude", "codex", "gemini", "copilot", "glm", "qwen", "bedrock", "kimi", "minimax", "local", "llm-router", "enable"]
+        case .providers: ["claude", "codex", "gemini", "copilot", "qwen", "enable"]
         case .features: ["modules", "module", "visibility", "visibility", "hide", "hide", "show", "show", "sessions", "sous-agents", "subagents", "outils", "tools", "personnalisation"]
         case .syncAlerts: ["background", "refresh", "interval", "notification"]
         case .hooks: ["claude code", "session", "install"]

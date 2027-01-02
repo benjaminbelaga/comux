@@ -11,11 +11,11 @@ struct BuildProvenance: Equatable {
     }
 
     init(infoDictionary: [String: Any]) {
-        gitSHA = infoDictionary["CortexGitSHA"] as? String ?? "unknown"
-        builtAtUTC = infoDictionary["CortexBuildUTC"] as? String ?? "unknown"
-        isDirty = (infoDictionary["CortexGitDirty"] as? NSNumber)?.boolValue
-            ?? (infoDictionary["CortexGitDirty"] as? Bool)
-            ?? (infoDictionary["CortexGitDirty"] as? String).map { $0 != "false" }
+        gitSHA = infoDictionary["ComuxGitSHA"] as? String ?? "unknown"
+        builtAtUTC = infoDictionary["ComuxBuildUTC"] as? String ?? "unknown"
+        isDirty = (infoDictionary["ComuxGitDirty"] as? NSNumber)?.boolValue
+            ?? (infoDictionary["ComuxGitDirty"] as? Bool)
+            ?? (infoDictionary["ComuxGitDirty"] as? String).map { $0 != "false" }
             ?? true
     }
 

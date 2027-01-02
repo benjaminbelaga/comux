@@ -51,6 +51,9 @@ fi
 git ls-tree -r --name-only "$TREE"
 if [ "$DRY_RUN" = 1 ]; then exit 0; fi
 
+# The branch is public: commit with the GitHub noreply address, not the local one.
+EMAIL="$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+export GIT_AUTHOR_EMAIL="$EMAIL" GIT_COMMITTER_EMAIL="$EMAIL"
 NEW="$(git commit-tree "$TREE" ${PARENT:+-p "$PARENT"} -m "site: publish $(git rev-parse --short "$COMMIT")")"
 git push origin "$NEW:refs/heads/gh-pages"
 echo "published $NEW (from $COMMIT)"

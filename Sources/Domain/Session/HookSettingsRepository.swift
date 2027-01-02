@@ -3,11 +3,11 @@ import Foundation
 /// Constants for hook configuration
 public enum HookConstants {
     /// Default port for the hook HTTP server
-    public static let defaultPort: UInt16 = 19847
+    public static let defaultPort: UInt16 = 19947
     /// Default port for the Claude status-line observer (D2).
     /// Distinct from `defaultPort` so a kill-switch on status-line
     /// collection never disturbs the hook session-tracking server.
-    public static let defaultStatusLinePort: UInt16 = 19848
+    public static let defaultStatusLinePort: UInt16 = 19948
 }
 
 /// Settings repository for hook configuration.

@@ -1,7 +1,7 @@
 import Foundation
 import Domain
 
-/// A validated, authenticated profile Cortex could start tracking. Identity is
+/// A validated, authenticated profile Comux could start tracking. Identity is
 /// shown masked in the UI; the raw email is here so an accepted proposal can be
 /// recorded as a verified identity.
 public struct AccountProposal: Sendable, Equatable {

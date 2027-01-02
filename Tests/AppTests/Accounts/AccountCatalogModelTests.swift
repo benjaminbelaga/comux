@@ -2,12 +2,12 @@ import Testing
 import Foundation
 import Domain
 import Infrastructure
-@testable import Cortex
+@testable import Comux
 
-/// D tranche — the catalogue façade: `follow`/`enrolNew` route through the
-/// verified `AccountEnrolmentService` (never a blind terminal launch), path
-/// collisions surface as user-readable errors WITHOUT starting an enrolment,
-/// and integrations activate through the injected hook only.
+/// The catalogue facade: `follow`/`enrolNew` route through the verified
+/// `AccountEnrolmentService` (never a blind terminal launch), path collisions
+/// surface as readable errors WITHOUT starting an enrolment, and integrations
+/// activate through the injected hook only.
 @Suite("AccountCatalogModel")
 @MainActor
 struct AccountCatalogModelTests {
@@ -126,7 +126,7 @@ struct AccountCatalogModelTests {
     private func makeModel(
         adapterScript: [EnrolmentState] = [],
         proposal: Result<ProfileReference, ProfileResolutionError> =
-            .success(.claudeConfigDir("/tmp/cortex-catalog/.claude-studio")),
+            .success(.claudeConfigDir("/tmp/comux-catalog/.claude-studio")),
         settings: FakeSettings = FakeSettings()
     ) -> (AccountCatalogModel, ScriptedAdapter, FakeSettings) {
         let claude = ScriptedAdapter(providerId: "claude", script: adapterScript)
@@ -140,7 +140,7 @@ struct AccountCatalogModelTests {
             ),
             resolver: StubResolver(proposal: proposal),
             settingsRepository: settings,
-            homeDirectory: "/tmp/cortex-catalog-home"
+            homeDirectory: "/tmp/comux-catalog-home"
         ) { _ in }
         return (model, claude, settings)
     }
@@ -149,8 +149,7 @@ struct AccountCatalogModelTests {
         AccountDescriptor(
             providerId: providerId,
             label: "T",
-            profile: .claudeConfigDir("/tmp/cortex-catalog/.claude"),
-            source: .native
+            profile: .claudeConfigDir("/tmp/comux-catalog/.claude")
         )
     }
 
@@ -165,8 +164,8 @@ struct AccountCatalogModelTests {
         ])
         let proposal = AccountProposal(
             providerId: "claude",
-            profile: .claudeConfigDir("/tmp/cortex-catalog/.claude-studio"),
-            canonicalPath: "/tmp/cortex-catalog/.claude-studio",
+            profile: .claudeConfigDir("/tmp/comux-catalog/.claude-studio"),
+            canonicalPath: "/tmp/comux-catalog/.claude-studio",
             email: "studio@example.com"
         )
 
@@ -177,7 +176,7 @@ struct AccountCatalogModelTests {
         let calls = adapter.enrolCalls()
         #expect(calls.count == 1)
         #expect(calls.intent?.descriptor.profile
-            == .claudeConfigDir("/tmp/cortex-catalog/.claude-studio"))
+            == .claudeConfigDir("/tmp/comux-catalog/.claude-studio"))
         #expect(calls.intent?.expectedIdentityEmail == "studio@example.com",
                 "the sweep's read-back identity becomes the expected identity (mismatch fails closed)")
         #expect(!model.states.isEmpty)
@@ -189,7 +188,7 @@ struct AccountCatalogModelTests {
     @Test("enrolNew with a colliding path surfaces a readable error and NEVER enrols")
     func collisionNeverEnrols() async throws {
         let (model, adapter, _) = makeModel(
-            proposal: .failure(.profileCollision(path: "/tmp/cortex-catalog/.claude-studio"))
+            proposal: .failure(.profileCollision(path: "/tmp/comux-catalog/.claude-studio"))
         )
 
         model.enrolNew(providerId: "claude", label: "studio", expectedEmail: nil)
@@ -225,47 +224,26 @@ struct AccountCatalogModelTests {
             homeDirectory: "/tmp"
         ) { activated.append($0) }
 
-        model.activate("local")
-        model.activate("bedrock")
+        model.activate("cursor")
+        model.activate("kiro")
 
-        #expect(activated == ["local", "bedrock"])
-        // La section « connexions » EST le catalogue filtré — jamais une
-        // seconde liste qui dériverait de lui (plan Cortex modulaire).
+        #expect(activated == ["cursor", "kiro"])
+        // The "connections" section IS the filtered catalogue, never a second list that
+        // would drift from it.
         let integrations = model.integrationDescriptors.map(\.id)
         #expect(integrations == ProviderCatalog.all.filter { $0.category == .integration }.map(\.id),
                 "only category .integration descriptors appear in the connections section")
-        #expect(integrations.contains("bedrock") && integrations.contains("local"))
+        #expect(integrations.contains("kiro") && integrations.contains("cursor"))
     }
 
     @Test("isActiveIntegration reads the explicit isEnabled key (never silently on)")
     func integrationStateFromSettings() {
         let settings = FakeSettings()
-        settings.setEnabled(true, forProvider: "local")
+        settings.setEnabled(true, forProvider: "cursor")
         let (model, _, _) = makeModel(settings: settings)
 
-        #expect(model.isActiveIntegration("local"))
-        #expect(!model.isActiveIntegration("bedrock"))
-    }
-
-    // MARK: - Reconnect alias matching
-
-    @Test("reconnect matches the router account id against local aliases, case-folded")
-    func reconnectMatchesRouterAccountIdAgainstLocalAliases() {
-        let accounts = [
-            ProviderAccountConfig(
-                accountId: "tech",
-                label: "Tech",
-                email: "tech@yoyaku.fr",
-                probeConfig: ["routerAlias": "TECH", "claudeConfigDir": "/Users/example/.claude-tech"]
-            ),
-            ProviderAccountConfig(accountId: "default", label: "Default", email: "webmaster@yoyaku.fr",
-                                  probeConfig: ["routerAlias": "WEBMASTER"]),
-        ]
-
-        #expect(AccountCatalogModel.matchAccount(alias: "claude-tech", providerId: "claude", accounts: accounts)?.accountId == "tech")
-        #expect(AccountCatalogModel.matchAccount(alias: "TECH", providerId: "claude", accounts: accounts)?.accountId == "tech")
-        #expect(AccountCatalogModel.matchAccount(alias: "tech", providerId: "claude", accounts: accounts)?.accountId == "tech")
-        #expect(AccountCatalogModel.matchAccount(alias: "claude-webmaster", providerId: "claude", accounts: accounts)?.accountId == "default")
-        #expect(AccountCatalogModel.matchAccount(alias: "claude-ghost", providerId: "claude", accounts: accounts) == nil)
+        #expect(model.isActiveIntegration("cursor"))
+        settings.setEnabled(false, forProvider: "kiro")
+        #expect(!model.isActiveIntegration("kiro"))
     }
 }

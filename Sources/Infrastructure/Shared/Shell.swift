@@ -43,7 +43,8 @@ enum Shell: Sendable, Equatable {
 
         switch self {
         case .posix, .fish:
-            return ["-l", "-c", "which \(safeTool)"]
+            // Preserve the login PATH but bypass aliases and functions named after the CLI.
+            return ["-l", "-c", "/usr/bin/which \(safeTool)"]
         case .nushell:
             // ^which calls the external binary, avoiding Nushell's table-outputting built-in
             return ["-l", "-c", "^which \(safeTool)"]
@@ -64,7 +65,7 @@ enum Shell: Sendable, Equatable {
     func parseWhichOutput(_ output: String) -> String? {
         let cleaned = Self.stripEscapeSequences(output)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { return nil }
+        guard cleaned.hasPrefix("/"), !cleaned.contains(where: { $0.isNewline }) else { return nil }
 
         switch self {
         case .posix, .fish:

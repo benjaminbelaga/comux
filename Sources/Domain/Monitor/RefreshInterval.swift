@@ -5,9 +5,9 @@ import Foundation
 /// "Off" means no background refresh — the bar updates only when the dropdown
 /// opens (today's behaviour). The other cases map onto a 60 / 120 / 300 / 600 /
 /// 900-second poll. There is intentionally no sub-minute option: 1 minute is a
-/// hard floor to keep energy use low (issue #67). Cortex defaults to 2 minutes:
+/// hard floor to keep energy use low (issue #67). Comux defaults to 2 minutes:
 /// usage remains glanceably current while the existing sleep/battery controls
-/// and shared router cache keep the poll cheap.
+/// and shared caches keep the poll cheap.
 public enum RefreshInterval: String, Sendable, Equatable, CaseIterable {
     case off
     case oneMinute

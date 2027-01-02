@@ -19,10 +19,10 @@ struct ClaudeStatusLineProbeTests {
     private static let ts: Date = Date().addingTimeInterval(-60)
 
     private func observation(
-        configDir: String = "/Users/ben/.claude",
+        configDir: String = "/Users/alex/.claude",
         windows: [ClaudeRateLimitObservation.Window] = [
             .init(id: .fiveHour, percentRemaining: 70,
-                  resetsAt: ISO8601DateFormatter.cortex.parse("2026-09-16T22:00:00Z"),
+                  resetsAt: ISO8601DateFormatter.comux.parse("2026-09-16T22:00:00Z"),
                   resetText: "2026-09-16T22:00:00Z")
         ]
     ) -> ClaudeRateLimitObservation {
@@ -40,7 +40,7 @@ struct ClaudeStatusLineProbeTests {
         let observer = StatusLineObserver()
         observer.recordForTesting(observation())
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { false }
         )
@@ -55,7 +55,7 @@ struct ClaudeStatusLineProbeTests {
         // Record for a different configDir — must not satisfy this probe.
         observer.recordForTesting(observation(configDir: "/Users/other/.claude"))
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { true }
         )
@@ -69,7 +69,7 @@ struct ClaudeStatusLineProbeTests {
         let observer = StatusLineObserver()
         observer.recordForTesting(observation())
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { true }
         )
@@ -82,7 +82,7 @@ struct ClaudeStatusLineProbeTests {
         let observer = StatusLineObserver()
         observer.recordForTesting(observation())
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { false }
         )
@@ -95,7 +95,7 @@ struct ClaudeStatusLineProbeTests {
     func probeThrowsWhenNoObservation() async {
         let observer = StatusLineObserver()
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { true }
         )
@@ -109,7 +109,7 @@ struct ClaudeStatusLineProbeTests {
         let observer = StatusLineObserver()
         observer.recordForTesting(observation())
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { true }
         )
@@ -132,7 +132,7 @@ struct ClaudeStatusLineProbeTests {
             .init(id: .sevenDay, percentRemaining: nil, resetsAt: nil, resetText: nil),
         ]))
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { true }
         )
@@ -149,7 +149,7 @@ struct ClaudeStatusLineProbeTests {
                   resetsAt: nil, resetText: nil)
         ]))
         let probe = ClaudeStatusLineProbe(
-            configDir: "/Users/ben/.claude",
+            configDir: "/Users/alex/.claude",
             observer: observer,
             settingsProvider: { true }
         )

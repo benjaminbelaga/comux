@@ -1,6 +1,6 @@
 # Report Card Architecture
 
-This document describes Cortex's report card system — analytics cards that parse local data sources, aggregate metrics, and display comparisons within the existing provider UI.
+This document describes Comux's report card system — analytics cards that parse local data sources, aggregate metrics, and display comparisons within the existing provider UI.
 
 ## Overview
 
@@ -28,14 +28,13 @@ Report cards extend the provider view with **aggregated analytics** derived from
 
 ### 1. Reports are Per-Provider
 
-Each report belongs to a specific provider and lives on `UsageSnapshot`, not `QuotaMonitor`. This follows the existing pattern where `costUsage` and `bedrockUsage` are snapshot-level data.
+Each report belongs to a specific provider and lives on `UsageSnapshot`, not `QuotaMonitor`. This follows the existing pattern where `costUsage` is snapshot-level data.
 
 ```swift
 // UsageSnapshot owns all per-provider data
 public struct UsageSnapshot {
     public let quotas: [UsageQuota]           // Quota cards
     public let costUsage: CostUsage?          // API cost card
-    public let bedrockUsage: BedrockUsageSummary?  // Bedrock card
     public let dailyUsageReport: DailyUsageReport? // Daily usage cards
     // Future: weeklyReport, modelBreakdownReport, etc.
 }
@@ -94,7 +93,7 @@ Since each data source is provider-specific (e.g., `~/.claude/projects/` is Clau
 │  │  card + delta)   │  │         {Name}CardView(...)           │  │
 │  └──────────────────┘  └──────────────────────────────────────┘  │
 │                                                                    │
-│  Sources/App/CortexApp.swift                                   │
+│  Sources/App/ComuxApp.swift                                   │
 │  └── {Provider}Provider(..., {name}Analyzer: Analyzer())         │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -244,4 +243,3 @@ Analyzer tests use temp directories with test JSONL content — no real `~/.clau
 
 - [Architecture Overview](ARCHITECTURE.md) — Layered architecture and QuotaMonitor
 - [Theme Design](THEME_DESIGN.md) — Card styling tokens and theme system
-- [add-report skill](../../.claude/skills/add-report/SKILL.md) — Step-by-step guide for adding new reports

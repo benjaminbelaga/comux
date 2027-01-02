@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Domain
 
-/// Collapsible provider groups (Ben 2026-09-23) + binding-window usability (bible R36).
+/// Collapsible provider groups + binding-window usability.
 @Suite
 struct ProviderGroupTests {
     private func window(_ title: String, _ pct: Double, _ scope: WindowScope) -> WindowSnapshot {

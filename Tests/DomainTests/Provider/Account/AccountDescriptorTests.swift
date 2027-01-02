@@ -22,7 +22,6 @@ struct AccountDescriptorTests {
             providerId: "claude",
             label: "Work",
             profile: .claudeConfigDir("/Users/x/.claude-work"),
-            source: .native,
             visibility: .hidden,
             verifiedIdentity: identity,
             sortOrder: 3
@@ -34,27 +33,12 @@ struct AccountDescriptorTests {
         #expect(restored == original)
     }
 
-    @Test("Router alias profile survives the round-trip")
-    func routerAliasRoundTrip() {
-        let original = AccountDescriptor(
-            providerId: "claude",
-            label: "PERSONAL",
-            profile: .routerAlias("PERSONAL"),
-            source: .router,
-            sortOrder: 1
-        )
-        let config = ProviderAccountConfig.from(descriptor: original, accountId: "personal")
-        let restored = config.descriptor(providerId: "claude")
-        #expect(restored == original)
-    }
-
     @Test("Renaming the label keeps the uuid and profile")
     func renameKeepsIdentity() {
         var descriptor = AccountDescriptor(
             providerId: "codex",
             label: "Old",
-            profile: .codexHome("/Users/x/.codex-a"),
-            source: .native
+            profile: .codexHome("/Users/x/.codex-a")
         )
         let uuid = descriptor.uuid
         let config = ProviderAccountConfig.from(descriptor: descriptor, accountId: "a")
@@ -70,16 +54,4 @@ struct AccountDescriptorTests {
         #expect(config.descriptor(providerId: "codex").uuid == uuid)
     }
 
-    @Test("A pre-descriptor config defaults source from the router alias")
-    func legacyConfigDefaultsSource() {
-        let withAlias = ProviderAccountConfig(
-            accountId: "personal", label: "PERSONAL", probeConfig: ["routerAlias": "PERSONAL"]
-        )
-        #expect(withAlias.descriptor(providerId: "claude").source == .router)
-
-        let nativeOnly = ProviderAccountConfig(
-            accountId: "work", label: "Work", probeConfig: ["claudeConfigDir": "/p"]
-        )
-        #expect(nativeOnly.descriptor(providerId: "claude").source == .native)
-    }
 }

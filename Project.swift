@@ -1,7 +1,7 @@
 import ProjectDescription
 
 let project = Project(
-    name: "Cortex",
+    name: "Comux",
     options: .options(
         defaultKnownRegions: ["en"],
         developmentRegion: "en"
@@ -9,10 +9,12 @@ let project = Project(
     settings: .settings(
         base: [
             "SWIFT_VERSION": "6.0",
-            "CORTEX_GIT_SHA": "unknown",
-            "CORTEX_BUILD_UTC": "unknown",
-            "CORTEX_GIT_DIRTY": "true",
+            "COMUX_GIT_SHA": "unknown",
+            "COMUX_BUILD_UTC": "unknown",
+            "COMUX_GIT_DIRTY": "true",
             "MACOSX_DEPLOYMENT_TARGET": "15.0",
+            "MARKETING_VERSION": "1.0.0",
+            "CURRENT_PROJECT_VERSION": "1",
             "ENABLE_DEBUG_DYLIB": "YES",
         ],
         debug: [
@@ -29,7 +31,7 @@ let project = Project(
             name: "Domain",
             destinations: .macOS,
             product: .staticFramework,
-            bundleId: "fr.yoyaku.cortex.domain",
+            bundleId: "app.comux.Comux.domain",
             deploymentTargets: .macOS("15.0"),
             sources: [
                 "Sources/Domain/**/*.swift",
@@ -38,14 +40,6 @@ let project = Project(
             dependencies: [
                 .external(name: "Mockable"),
             ],
-            // ModelAbbreviation.generated.json is committed at the same path as
-            // ModelAbbreviation.swift (above) so the build picks it up. After
-            // editing `~/repos/llm-router/config/providers.yaml#display_abbreviations`
-            // run `scripts/regen-model-abbrev.sh` and rebuild — Tuist's 4.204.0
-            // ProjectDescription doesn't expose a public TargetScript factory
-            // (verified 2026-08-29: only `init(from:)` is public), so an inline
-            // preBuildScript is not available in this Tuist version. The
-            // regen script is a one-liner; see scripts/regen-model-abbrev.sh.
             settings: .settings(
                 base: [
                     "SWIFT_STRICT_CONCURRENCY": "complete",
@@ -58,19 +52,13 @@ let project = Project(
             name: "Infrastructure",
             destinations: .macOS,
             product: .staticFramework,
-            bundleId: "fr.yoyaku.cortex.infrastructure",
+            bundleId: "app.comux.Comux.infrastructure",
             deploymentTargets: .macOS("15.0"),
             sources: ["Sources/Infrastructure/**"],
             dependencies: [
                 .target(name: "Domain"),
                 .external(name: "Mockable"),
                 .external(name: "SwiftTerm"),
-                .external(name: "AWSCloudWatch"),
-                .external(name: "AWSSTS"),
-                .external(name: "AWSPricing"),
-                .external(name: "AWSSDKIdentity"),
-                .external(name: "AWSSSO"),
-                .external(name: "AWSSSOOIDC"),
                 .external(name: "SweetCookieKit"),
                 .external(name: "Subprocess"),
             ],
@@ -83,10 +71,10 @@ let project = Project(
 
         // MARK: - Main Application
         .target(
-            name: "Cortex",
+            name: "Comux",
             destinations: .macOS,
             product: .app,
-            bundleId: "fr.yoyaku.cortex",
+            bundleId: "app.comux.Comux",
             deploymentTargets: .macOS("15.0"),
             infoPlist: .file(path: "Sources/App/Info.plist"),
             sources: ["Sources/App/**"],
@@ -99,7 +87,6 @@ let project = Project(
                 .target(name: "Infrastructure"),
                 .external(name: "Sparkle"),
                 .external(name: "MenuBarExtraAccess"),
-                .external(name: "Matrix"),
             ],
             settings: .settings(
                 base: [
@@ -108,32 +95,8 @@ let project = Project(
                     "ENABLE_PREVIEWS": "YES",
                     "CODE_SIGN_IDENTITY": "-",
                     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-                    // Rebrand → "Cortex" (Ben 2026-08-24). The Tuist target keeps
-                    // its internal name "Cortex" (so schemes / Package.swift /
-                    // CI / `tuist build Cortex` are untouched), but the shipped
-                    // product is Cortex.app. Bundle id migrated to fr.yoyaku.cortex
-                    // in E4 with non-destructive Keychain/UserDefaults migration
-                    // (KeychainServiceMigrator + UserDefaults domain copy);
-                    // feed/key rotation happens with the Sparkle keypair (T4 Ben gesture).
-                    "PRODUCT_NAME": "Cortex",
-                    // Keep the Swift module name "Cortex" (PRODUCT_NAME would
-                    // otherwise rename it too) so `@testable import Cortex` in
-                    // AppTests and the workspace/scheme identity stay untouched.
-                    // Module name is compile-time only, invisible to users.
-                    "PRODUCT_MODULE_NAME": "Cortex",
-                ],
-                debug: [
-                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG ENABLE_SPARKLE",
-                ],
-                release: [
-                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "ENABLE_SPARKLE",
-                    // Stable signing for the installed app (Ben 2026-09-23): an
-                    // ad-hoc signature pins Keychain trust to the binary cdhash,
-                    // so every rebuild re-prompted for every stored key. A
-                    // team certificate keeps the designated requirement stable.
-                    "CODE_SIGN_IDENTITY": "Developer ID Application",
-                    "DEVELOPMENT_TEAM": "YZYJJPX484",
-                    "CODE_SIGN_STYLE": "Manual",
+                    "PRODUCT_NAME": "Comux",
+                    "PRODUCT_MODULE_NAME": "Comux",
                 ]
             )
         ),
@@ -143,19 +106,13 @@ let project = Project(
             name: "DomainTests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "fr.yoyaku.cortex.domain-tests",
+            bundleId: "app.comux.Comux.domain-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["Tests/DomainTests/**"],
             dependencies: [
                 .target(name: "Domain"),
                 .target(name: "Infrastructure"),
                 .external(name: "Mockable"),
-                .external(name: "AWSCloudWatch"),
-                .external(name: "AWSSTS"),
-                .external(name: "AWSPricing"),
-                .external(name: "AWSSDKIdentity"),
-                .external(name: "AWSSSO"),
-                .external(name: "AWSSSOOIDC"),
             ],
             settings: .settings(
                 base: [
@@ -169,19 +126,13 @@ let project = Project(
             name: "InfrastructureTests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "fr.yoyaku.cortex.infrastructure-tests",
+            bundleId: "app.comux.Comux.infrastructure-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["Tests/InfrastructureTests/**"],
             dependencies: [
                 .target(name: "Infrastructure"),
                 .target(name: "Domain"),
                 .external(name: "Mockable"),
-                .external(name: "AWSCloudWatch"),
-                .external(name: "AWSSTS"),
-                .external(name: "AWSPricing"),
-                .external(name: "AWSSDKIdentity"),
-                .external(name: "AWSSSO"),
-                .external(name: "AWSSSOOIDC"),
             ],
             settings: .settings(
                 base: [
@@ -195,22 +146,18 @@ let project = Project(
             name: "AppTests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "fr.yoyaku.cortex.app-tests",
+            bundleId: "app.comux.Comux.app-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["Tests/AppTests/**"],
             dependencies: [
-                .target(name: "Cortex"),
+                .target(name: "Comux"),
                 .target(name: "Domain"),
                 .target(name: "Infrastructure"),
             ],
             settings: .settings(
                 base: [
                     "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "MOCKING",
-                    // The app target keeps its internal name "Cortex" but ships
-                    // as Cortex.app (PRODUCT_NAME=Cortex), so the auto-derived test
-                    // host leaf (target name) points at a non-existent executable.
-                    // Pin it to the real Cortex executable.
-                    "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Cortex.app/Contents/MacOS/Cortex",
+                    "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Comux.app/Contents/MacOS/Comux",
                     "BUNDLE_LOADER": "$(TEST_HOST)",
                 ]
             )
@@ -221,19 +168,13 @@ let project = Project(
             name: "AcceptanceTests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "fr.yoyaku.cortex.acceptance-tests",
+            bundleId: "app.comux.Comux.acceptance-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["Tests/AcceptanceTests/**"],
             dependencies: [
                 .target(name: "Domain"),
                 .target(name: "Infrastructure"),
                 .external(name: "Mockable"),
-                .external(name: "AWSCloudWatch"),
-                .external(name: "AWSSTS"),
-                .external(name: "AWSPricing"),
-                .external(name: "AWSSDKIdentity"),
-                .external(name: "AWSSSO"),
-                .external(name: "AWSSSOOIDC"),
             ],
             settings: .settings(
                 base: [
@@ -244,9 +185,9 @@ let project = Project(
     ],
     schemes: [
         .scheme(
-            name: "Cortex",
+            name: "Comux",
             shared: true,
-            buildAction: .buildAction(targets: ["Cortex"]),
+            buildAction: .buildAction(targets: ["Comux"]),
             testAction: .targets(
                 [
                     .testableTarget(target: .target("AcceptanceTests")),
@@ -256,9 +197,9 @@ let project = Project(
                 ],
                 configuration: .debug
             ),
-            runAction: .runAction(configuration: .debug, executable: .target("Cortex")),
+            runAction: .runAction(configuration: .debug, executable: .target("Comux")),
             archiveAction: .archiveAction(configuration: .release),
-            profileAction: .profileAction(configuration: .release, executable: .target("Cortex")),
+            profileAction: .profileAction(configuration: .release, executable: .target("Comux")),
             analyzeAction: .analyzeAction(configuration: .debug)
         ),
     ]

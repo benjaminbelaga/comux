@@ -2,32 +2,30 @@ import Foundation
 import SQLite3
 import Domain
 
-/// Source de sessions OpenCode — lecture seule, bornée, sans jamais lancer un
-/// outil pour le détecter.
+/// OpenCode session source: read-only and bounded, never launching a tool to
+/// detect it.
 ///
-/// Deux signaux, jamais confondus :
-/// 1. **Liveness** : les fichiers `opencode-<pid>.json` écrits par le plugin de
-///    suivi (`session.created/updated/idle`), dont le PID est vérifié vivant.
-///    La fraîcheur du traceur distingue ce qui **travaille** (réécrit < 2 min →
-///    `.working`) de ce qui est simplement **ouvert** (processus vivant sans
-///    activité récente → `.open`). Leur contenu porte la session (titre, dossier,
-///    agent, modèle/backend observé).
-/// 2. **Historique local** : la base SQLite d'OpenCode (`session`, lue en
-///    READ-ONLY). Les lignes déjà vues en liveness sont conservées telles
-///    quelles ; les autres deviennent `.working` (activité < 2 min) ou
-///    `.recent` (fenêtre 24 h). Aucune ligne n'est jamais présentée comme
-///    « fermée » : une activité trop ancienne reste `.unknown`.
+/// Two signals, never mixed:
+/// 1. **Liveness**: `opencode-<pid>.json` files written by the tracking plugin
+///    (`session.created/updated/idle`), with a verified live PID. Tracker
+///    freshness tells **working** (rewritten < 2 min ago) from merely **open**
+///    (live process, no recent activity). They carry title, folder, agent and the
+///    observed model or backend.
+/// 2. **Local history**: OpenCode's SQLite database (`session`, read READ-ONLY).
+///    Rows already seen through liveness are kept as is; others become `.working`
+///    (activity < 2 min) or `.recent` (24 h window). No row is ever shown as
+///    closed: older activity stays `.unknown`.
 ///
-/// Un échec de la base est rapporté (`SessionSourceReport.failure`) et n'efface
-/// pas les observations de liveness — jamais de faux zéro.
+/// A database failure is reported (`SessionSourceReport.failure`) and does not
+/// erase the liveness observations.
 public struct OpenCodeSessionSource: SessionSource {
 
     public let toolId = "opencode-go"
 
-    /// Fenêtre d'historique lue dans la base locale.
+    /// History window read from the local database.
     public static let historyWindow: TimeInterval = 24 * 60 * 60
-    /// Une session mise à jour dans ce délai est « en travail » (activité
-    /// récente) même sans processus identifiable.
+    /// A session updated within this delay is working (recent activity) even without
+    /// an identifiable process.
     public static let workingWindow: TimeInterval = 120
 
     private let databasePath: String
@@ -62,8 +60,8 @@ public struct OpenCodeSessionSource: SessionSource {
         return (base as NSString).appendingPathComponent("tmux-assistant-resurrect")
     }
 
-    /// `kill(pid, 0)` : vivant si le signal passe, ou si EPERM (processus d'un
-    /// autre utilisateur — il existe quand même).
+    /// `kill(pid, 0)`: alive when the signal passes, or on EPERM (another user's
+    /// process still exists).
     public static let defaultProcessAlive: @Sendable (Int32) -> Bool = { pid in
         guard pid > 0 else { return false }
         if kill(pid, 0) == 0 { return true }
@@ -81,9 +79,9 @@ public struct OpenCodeSessionSource: SessionSource {
         var bySession: [String: SessionObservation] = [:]
         var failure: String?
 
-        // 1) Sessions vivantes (fichiers de suivi + PID vérifié). Le traceur est
-        //    réécrit à chaque `session.updated`/`session.idle` : frais (< 2 min),
-        //    la session travaille ; sinon elle est ouverte mais au repos.
+        // 1) Live sessions (tracker files and verified PID). The tracker is rewritten on
+        //    every `session.updated`/`session.idle`: fresh (< 2 min) means working,
+        //    otherwise open but idle.
         for tracker in liveTrackers(now: now) {
             let isFresh = tracker.updatedAt.map { now.timeIntervalSince($0) < Self.workingWindow } ?? false
             bySession[tracker.sessionId] = SessionObservation(
@@ -98,8 +96,8 @@ public struct OpenCodeSessionSource: SessionSource {
             )
         }
 
-        // 2) Historique local (READ-ONLY), pour les sessions que le liveness ne
-        //    couvre pas (processus terminé depuis peu, suivi désactivé).
+        // 2) Local history (READ-ONLY), for sessions liveness does not cover (process
+        //    ended recently, tracking disabled).
         do {
             let cutoffMs = Int64((now.timeIntervalSince1970 - Self.historyWindow) * 1000)
             let rows = try SQLiteReadOnly.rows(
@@ -121,9 +119,8 @@ public struct OpenCodeSessionSource: SessionSource {
                 let updated = updatedMs > 0 ? Date(timeIntervalSince1970: Double(updatedMs) / 1000) : nil
                 let tokens = ((row["tokens_input"] as? Int64) ?? 0) + ((row["tokens_output"] as? Int64) ?? 0)
                 let isFresh = updated.map { now.timeIntervalSince($0) < Self.workingWindow } ?? false
-                // Une session sans aucun jeton et sans activité fraîche est un
-                // conteneur vide (OpenCode en crée à chaque lancement) — la
-                // compter serait un faux positif, la montrer un faux zéro.
+                // A session with no token and no fresh activity is an empty container (OpenCode
+                // creates one at each launch): counting it would be a false positive.
                 guard tokens > 0 || isFresh else { continue }
                 bySession[id] = SessionObservation(
                     id: id,
@@ -137,7 +134,7 @@ public struct OpenCodeSessionSource: SessionSource {
                 )
             }
         } catch {
-            failure = "base locale OpenCode illisible (\(error)) — sessions vivantes uniquement"
+            failure = "OpenCode local database unreadable (\(error)) — live sessions only"
         }
 
         let observations = bySession.values.sorted { lhs, rhs in
@@ -216,10 +213,10 @@ public struct OpenCodeSessionSource: SessionSource {
     }
 }
 
-// MARK: - SQLite (lecture seule)
+// MARK: - SQLite (read-only)
 
-/// Requête SQLite en lecture seule, bornée et minimale : trois types suffisent
-/// (texte, entier, nul) et aucune écriture n'est possible.
+/// Read-only, bounded, minimal SQLite query: three types are enough (text,
+/// integer, null) and no write is possible.
 enum SQLiteReadOnly {
 
     enum Binding {
@@ -234,9 +231,9 @@ enum SQLiteReadOnly {
 
         var description: String {
             switch self {
-            case let .open(message): "ouverture: \(message)"
-            case let .prepare(message): "préparation: \(message)"
-            case let .step(message): "lecture: \(message)"
+            case let .open(message): "open: \(message)"
+            case let .prepare(message): "prepare: \(message)"
+            case let .step(message): "read: \(message)"
             }
         }
     }
@@ -248,13 +245,13 @@ enum SQLiteReadOnly {
         limit: Int
     ) throws -> [[String: Any]] {
         guard FileManager.default.fileExists(atPath: databasePath) else {
-            throw Failure.open("fichier absent: \(databasePath)")
+            throw Failure.open("file not found")
         }
 
         var handle: OpaquePointer?
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX
         guard sqlite3_open_v2(databasePath, &handle, flags, nil) == SQLITE_OK, let handle else {
-            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "handle nul"
+            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "no handle"
             if let handle { sqlite3_close(handle) }
             throw Failure.open(message)
         }
@@ -302,5 +299,5 @@ enum SQLiteReadOnly {
     }
 }
 
-/// SQLite exige un destructeur explicite pour les textes liés.
+/// SQLite needs an explicit destructor for bound texts.
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

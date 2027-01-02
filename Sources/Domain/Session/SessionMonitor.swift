@@ -14,7 +14,7 @@ public final class SessionMonitor {
     public private(set) var recentSessions: [ClaudeSession] = []
 
     /// Notable lifecycle events for the panel timeline (forks, compactions),
-    /// newest first, capped — Ben's "Session forked" / "Compaction complete"
+    /// newest first, capped — the "Session forked" / "Compaction complete"
     /// ask (2026-08-18). Probe-origin events are filtered at ingestion.
     public private(set) var recentNotableEvents: [SessionEvent] = []
 
@@ -56,7 +56,7 @@ public final class SessionMonitor {
     /// Keeps fork and compaction events for the timeline. Probe-origin
     /// events never qualify (issue #172).
     private func recordIfNotable(_ event: SessionEvent) {
-        guard !event.isCortexProbe else { return }
+        guard !event.isComuxProbe else { return }
         let notable: Bool
         switch event.eventName {
         case .preCompact, .postCompact:

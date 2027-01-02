@@ -14,8 +14,12 @@ public final class ProcessRPCTransport: RPCTransport, @unchecked Sendable {
     private let process: Process
     private let stdinPipe: Pipe
     private let stdoutPipe: Pipe
+    private let termGrace: TimeInterval
 
-    public init(executable: String, arguments: [String], environment: [String: String]? = nil) throws {
+    /// `termGrace`: how long a child may take to end on SIGTERM before it is killed.
+    public init(executable: String, arguments: [String], environment: [String: String]? = nil,
+                termGrace: TimeInterval = 2) throws {
+        self.termGrace = termGrace
         self.process = Process()
         self.stdinPipe = Pipe()
         self.stdoutPipe = Pipe()
@@ -77,20 +81,24 @@ public final class ProcessRPCTransport: RPCTransport, @unchecked Sendable {
 
         if process.isRunning {
             process.terminate()
-
             // Bounded wait, then escalate. Mirrors InteractiveRunner's teardown.
-            let deadline = Date().addingTimeInterval(2.0)
-            while process.isRunning, Date() < deadline {
-                usleep(50_000)
-            }
-            if process.isRunning {
+            if !waitForExit(termGrace), process.isRunning {
                 kill(process.processIdentifier, SIGKILL)
+                waitForExit(2)
             }
         }
-
-        // Reap the child. Without this it lingers as a zombie for the lifetime
-        // of the app, since nothing else ever waits on it.
-        process.waitUntilExit()
         try? stdoutPipe.fileHandleForReading.close()
+    }
+
+    /// Never `waitUntilExit()` here. This child is started before an `await` and ended after it:
+    /// that call then misses the end of the child about once in twelve and never returns
+    /// (the same code without an `await` in between never does).
+    /// `isRunning` stays true until Foundation has reaped the child, so a bounded look is
+    /// enough and leaves no zombie.
+    @discardableResult
+    private func waitForExit(_ seconds: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while process.isRunning, Date() < deadline { usleep(10_000) }
+        return !process.isRunning
     }
 }

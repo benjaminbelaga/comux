@@ -238,8 +238,8 @@ struct ScriptProbeTests {
 
         // The command should contain env var exports before the script
         let command = capturedArgs.last ?? ""
-        #expect(command.contains("CLAUDEBAR_API_KEY="))
-        #expect(command.contains("CLAUDEBAR_BASE_URL="))
+        #expect(command.contains("COMUX_API_KEY="))
+        #expect(command.contains("COMUX_BASE_URL="))
         #expect(command.contains("./probe.sh"))
     }
 
@@ -271,7 +271,7 @@ struct ScriptProbeTests {
 
         // No env prefix — just the raw script path
         let command = capturedArgs.last ?? ""
-        #expect(!command.contains("CLAUDEBAR_"))
+        #expect(!command.contains("COMUX_"))
     }
 
     @Test
@@ -422,7 +422,7 @@ struct ScriptProbeTests {
 
         // Optional and unset: silent, no env prefix, no error.
         let command = capturedArgs.last ?? ""
-        #expect(!command.contains("CLAUDEBAR_"))
+        #expect(!command.contains("COMUX_"))
     }
 
     @Test
@@ -471,6 +471,6 @@ struct ScriptProbeTests {
         #expect(snapshot.quotas.count == 1)
 
         let command = capturedArgs.last ?? ""
-        #expect(command.contains("CLAUDEBAR_BASE_URL='https://default.com'"))
+        #expect(command.contains("COMUX_BASE_URL='https://default.com'"))
     }
 }

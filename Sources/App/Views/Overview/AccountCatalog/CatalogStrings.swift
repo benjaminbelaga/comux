@@ -56,7 +56,7 @@ enum CatalogStrings {
         case .loginFailed: return "Connection failed"
         case .identityMismatch: return "Identity differs from expected"
         case .profileCollision: return "Another account already owns this folder"
-        case .registryRejected: return "Router registration refused"
+        case .registryRejected: return "Account registration refused"
         case .timeout: return "Timed out"
         case .cancelled: return "Cancelled"
         case .underlying: return "Unexpected error"

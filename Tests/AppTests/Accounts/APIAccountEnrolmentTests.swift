@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import Domain
 import Infrastructure
-@testable import Cortex
+@testable import Comux
 
 @Suite("API account enrolment") @MainActor
 struct APIAccountEnrolmentTests {
@@ -23,7 +23,7 @@ struct APIAccountEnrolmentTests {
         let credentials = Credentials()
         credentials.rejectWrites = reject
         let settings = JSONSettingsRepository(store: JSONSettingsStore(fileURL: url),
-            credentials: UserDefaults(suiteName: "test.cortex.\(UUID())")!, secureCredentials: credentials)
+            credentials: UserDefaults(suiteName: "test.comux.\(UUID())")!, secureCredentials: credentials)
         let resolver = ProfileResolver()
         let model = AccountCatalogModel(enrolmentService: AccountEnrolmentService(),
             discovery: AccountDiscoveryService(resolver: resolver, validator: Validator()),
@@ -38,11 +38,6 @@ struct APIAccountEnrolmentTests {
         return (model, settings, credentials, url)
     }
 
-    private func poolKeys(_ url: URL) -> [String] {
-        CommandCodeCredentialLoader(homeDirectory: url.deletingLastPathComponent().path, environment: [:])
-            .loadPool().map(\.key)
-    }
-
     @Test func twoAccountsSurviveReloadWithoutPlaintextKeys() async throws {
         let (model, settings, credentials, url) = fixture()
         await model.addAPIAccount(providerId: "commandcode", label: "Personal", apiKey: "fixture-personal")
@@ -51,9 +46,7 @@ struct APIAccountEnrolmentTests {
         let accounts = restored.accounts(forProvider: "commandcode")
         #expect(accounts.map(\.label) == ["Personal", "Work"])
         #expect(Set(accounts.map(\.accountId)).count == 2)
-        // Command Code keys live in the CLI failover pool, never the Keychain.
-        #expect(poolKeys(url) == ["fixture-personal", "fixture-work"])
-        #expect(credentials.values.isEmpty)
+        #expect(Set(credentials.values.values) == ["fixture-personal", "fixture-work"])
         #expect(settings.isEnabled(forProvider: "commandcode"))
         let json = try String(contentsOf: url, encoding: .utf8)
         #expect(!json.contains("fixture-personal"))
@@ -62,20 +55,20 @@ struct APIAccountEnrolmentTests {
     }
 
     @Test func sameKeyTwiceIsRefused() async {
-        let (model, settings, _, url) = fixture()
+        let (model, settings, credentials, _) = fixture()
         await model.addAPIAccount(providerId: "commandcode", label: "Personal", apiKey: "fixture-personal")
         await model.addAPIAccount(providerId: "commandcode", label: "Again", apiKey: "fixture-personal")
         #expect(settings.accounts(forProvider: "commandcode").map(\.label) == ["Personal"])
-        #expect(poolKeys(url) == ["fixture-personal"])
+        #expect(Array(credentials.values.values) == ["fixture-personal"])
         #expect(model.proposalError?.contains("Personal") == true)
     }
 
     @Test func secondKeyOfSameIdentityIsRefused() async {
-        let (model, settings, _, url) = fixture(identity: "benjaminbelaga")
+        let (model, settings, credentials, _) = fixture(identity: "octocat")
         await model.addAPIAccount(providerId: "commandcode", label: "Personal", apiKey: "fixture-a")
         await model.addAPIAccount(providerId: "commandcode", label: "Twin", apiKey: "fixture-b")
         #expect(settings.accounts(forProvider: "commandcode").map(\.label) == ["Personal"])
-        #expect(poolKeys(url) == ["fixture-a"])
+        #expect(Array(credentials.values.values) == ["fixture-a"])
     }
 
     @Test func copyableKeyResolvesOnlyForStoredAccounts() async {
@@ -97,12 +90,8 @@ struct APIAccountEnrolmentTests {
         #expect(model.proposalError != nil)
     }
 
-    @Test func keychainFailureCannotCreateFalseSuccess() async throws {
-        let (model, settings, _, url) = fixture(reject: true)
-        // Unreadable pool file = storage failure for the pooled providers.
-        let dir = url.deletingLastPathComponent().appendingPathComponent(".commandcode")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try "{ not json".write(to: dir.appendingPathComponent("auth-pool.json"), atomically: true, encoding: .utf8)
+    @Test func keychainFailureCannotCreateFalseSuccess() async {
+        let (model, settings, _, _) = fixture(reject: true)
         await model.addAPIAccount(providerId: "commandcode", label: "Unsaved", apiKey: "fixture-unsaved")
         #expect(settings.accounts(forProvider: "commandcode").isEmpty)
         #expect(model.addedAccountLabel == nil)

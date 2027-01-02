@@ -27,7 +27,7 @@ struct CodexMultiAccountProviderTests {
         let probe = StaticProbe(byHome: [
             "/home/u/.codex-a": CodexAccountSnapshot(
                 label: "Personal", codexHome: "/home/u/.codex-a",
-                email: "a@y.fr", planType: "pro",
+                email: "a@example.com", planType: "pro",
                 observedAt: stamp1,
                 primaryQuota: CodexQuotaSummary(usedPercent: 30, resetsAtDescription: "Resets in 2h"),
                 secondaryQuota: CodexQuotaSummary(usedPercent: 12, resetsAtDescription: "Resets Sun"),
@@ -35,7 +35,7 @@ struct CodexMultiAccountProviderTests {
             ),
             "/home/u/.codex-b": CodexAccountSnapshot(
                 label: "Work", codexHome: "/home/u/.codex-b",
-                email: "b@y.fr", planType: "pro",
+                email: "b@example.com", planType: "pro",
                 observedAt: stamp2,
                 primaryQuota: CodexQuotaSummary(usedPercent: 70, resetsAtDescription: "Resets in 4h"),
                 secondaryQuota: nil,
@@ -52,10 +52,10 @@ struct CodexMultiAccountProviderTests {
         let snaps = await provider.snapshot()
         #expect(snaps.count == 2)
         #expect(snaps[0].codexHome == "/home/u/.codex-a")
-        #expect(snaps[0].email == "a@y.fr")
+        #expect(snaps[0].email == "a@example.com")
         #expect(snaps[0].primaryQuota?.usedPercent == 30)
         #expect(snaps[1].codexHome == "/home/u/.codex-b")
-        #expect(snaps[1].email == "b@y.fr")
+        #expect(snaps[1].email == "b@example.com")
         #expect(snaps[1].primaryQuota?.usedPercent == 70)
     }
 
@@ -64,7 +64,7 @@ struct CodexMultiAccountProviderTests {
         let probe = StaticProbe(byHome: [
             "/home/u/.codex-api": CodexAccountSnapshot(
                 label: "API", codexHome: "/home/u/.codex-api",
-                email: "api@y.fr", planType: "metered_api",
+                email: "api@example.com", planType: "metered_api",
                 observedAt: Date(timeIntervalSince1970: 1_700_000_000),
                 primaryQuota: nil, secondaryQuota: nil,
                 hasGauges: false
@@ -88,7 +88,7 @@ struct CodexMultiAccountProviderTests {
         let probe = StaticProbe(byHome: [
             "/home/u/.codex-c": CodexAccountSnapshot(
                 label: "C", codexHome: "/home/u/.codex-c",
-                email: "c@y.fr", planType: "plus",
+                email: "c@example.com", planType: "plus",
                 observedAt: Date(timeIntervalSince1970: 1_700_000_000),
                 primaryQuota: CodexQuotaSummary(usedPercent: 50),
                 secondaryQuota: CodexQuotaSummary(usedPercent: 10),

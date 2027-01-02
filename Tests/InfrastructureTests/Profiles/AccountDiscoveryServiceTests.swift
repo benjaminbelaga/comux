@@ -12,7 +12,7 @@ struct AccountDiscoveryServiceTests {
 
     // Paths under a non-existent, symlink-free root so realpath is identity.
     private static func candidate(_ name: String) -> DiscoveredProfile {
-        let path = "/opt/cortex-test/\(name)"
+        let path = "/opt/comux-test/\(name)"
         return DiscoveredProfile(
             providerId: "claude", profile: .claudeConfigDir(path), canonicalPath: path
         )
@@ -76,20 +76,20 @@ struct AccountDiscoveryServiceTests {
     func proposesAuthenticatedOnly() async {
         let service = AccountDiscoveryService(
             resolver: StubResolver(candidates: [Self.candidate("a"), Self.candidate("b")]),
-            validator: StubValidator(emails: ["/opt/cortex-test/a": "a@x.com"], delay: nil)
+            validator: StubValidator(emails: ["/opt/comux-test/a": "a@example.com"], delay: nil)
         )
         let proposals = await service.discover(
             forProvider: "claude", homeDirectory: "/opt", existing: []
         )
-        #expect(proposals.map(\.canonicalPath) == ["/opt/cortex-test/a"])
-        #expect(proposals.first?.email == "a@x.com")
+        #expect(proposals.map(\.canonicalPath) == ["/opt/comux-test/a"])
+        #expect(proposals.first?.email == "a@example.com")
     }
 
     @Test("A slow validator is bounded by the per-candidate timeout")
     func perCandidateTimeout() async {
         let service = AccountDiscoveryService(
             resolver: StubResolver(candidates: [Self.candidate("a")]),
-            validator: StubValidator(emails: ["/opt/cortex-test/a": "a@x.com"], delay: .seconds(10))
+            validator: StubValidator(emails: ["/opt/comux-test/a": "a@example.com"], delay: .seconds(10))
         )
         let start = Date()
         let proposals = await service.discover(
@@ -128,37 +128,35 @@ struct AccountDiscoveryServiceTests {
     @Test("A rejected profile is never re-proposed")
     func rejectedNotReproposed() async {
         let rejected = AccountDescriptor(
-            providerId: "claude", label: "old", profile: .claudeConfigDir("/opt/cortex-test/a"),
-            source: .native, visibility: .rejected
+            providerId: "claude", label: "old", profile: .claudeConfigDir("/opt/comux-test/a"), visibility: .rejected
         )
         let service = AccountDiscoveryService(
             resolver: StubResolver(candidates: [Self.candidate("a"), Self.candidate("b")]),
             validator: StubValidator(
-                emails: ["/opt/cortex-test/a": "a@x.com", "/opt/cortex-test/b": "b@x.com"], delay: nil
+                emails: ["/opt/comux-test/a": "a@example.com", "/opt/comux-test/b": "b@example.com"], delay: nil
             )
         )
         let proposals = await service.discover(
             forProvider: "claude", homeDirectory: "/opt", existing: [rejected]
         )
-        #expect(proposals.map(\.canonicalPath) == ["/opt/cortex-test/b"])
+        #expect(proposals.map(\.canonicalPath) == ["/opt/comux-test/b"])
     }
 
     @Test("A new profile is proposed even when accounts already exist")
     func proposesNewDespiteExisting() async {
         let owned = AccountDescriptor(
-            providerId: "claude", label: "tracked", profile: .claudeConfigDir("/opt/cortex-test/a"),
-            source: .native
+            providerId: "claude", label: "tracked", profile: .claudeConfigDir("/opt/comux-test/a")
         )
         let service = AccountDiscoveryService(
             resolver: StubResolver(candidates: [Self.candidate("a"), Self.candidate("b")]),
             validator: StubValidator(
-                emails: ["/opt/cortex-test/a": "a@x.com", "/opt/cortex-test/b": "b@x.com"], delay: nil
+                emails: ["/opt/comux-test/a": "a@example.com", "/opt/comux-test/b": "b@example.com"], delay: nil
             )
         )
         let proposals = await service.discover(
             forProvider: "claude", homeDirectory: "/opt", existing: [owned]
         )
         // 'a' is already tracked; only the new 'b' is proposed.
-        #expect(proposals.map(\.canonicalPath) == ["/opt/cortex-test/b"])
+        #expect(proposals.map(\.canonicalPath) == ["/opt/comux-test/b"])
     }
 }

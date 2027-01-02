@@ -60,7 +60,7 @@ struct ClaudeRateLimitObservationTests {
     func fiveHourThirtyUsed() throws {
         let observation = try ClaudeRateLimitObservation.parse(
             payload(fiveHourUsed: 30),
-            configDir: "/Users/ben/.claude"
+            configDir: "/Users/alex/.claude"
         )
         #expect(observation != nil)
         let fiveHour = observation?.windows.first { $0.id == .fiveHour }
@@ -71,7 +71,7 @@ struct ClaudeRateLimitObservationTests {
     func sevenDayAbsent() throws {
         let observation = try ClaudeRateLimitObservation.parse(
             payload(includeSevenDay: false),
-            configDir: "/Users/ben/.claude"
+            configDir: "/Users/alex/.claude"
         )
         #expect(observation?.windows.count == 1)
         #expect(observation?.windows.first?.id == .fiveHour)
@@ -81,7 +81,7 @@ struct ClaudeRateLimitObservationTests {
     func missingUsedPercentageYieldsNil() throws {
         let observation = try ClaudeRateLimitObservation.parse(
             payload(fiveHourUsed: nil),
-            configDir: "/Users/ben/.claude"
+            configDir: "/Users/alex/.claude"
         )
         let fiveHour = observation?.windows.first { $0.id == .fiveHour }
         #expect(fiveHour?.percentRemaining == nil,
@@ -92,9 +92,9 @@ struct ClaudeRateLimitObservationTests {
     func capturedAtFromPayload() throws {
         let observation = try ClaudeRateLimitObservation.parse(
             payload(),
-            configDir: "/Users/ben/.claude"
+            configDir: "/Users/alex/.claude"
         )
-        let parsed = ISO8601DateFormatter.cortex.parse(Self.ts)!
+        let parsed = ISO8601DateFormatter.comux.parse(Self.ts)!
         #expect(observation?.capturedAt == parsed)
     }
 
@@ -102,7 +102,7 @@ struct ClaudeRateLimitObservationTests {
     func missingTimestampReturnsNil() throws {
         let observation = try ClaudeRateLimitObservation.parse(
             payload(includeTimestamp: false),
-            configDir: "/Users/ben/.claude"
+            configDir: "/Users/alex/.claude"
         )
         #expect(observation == nil)
     }
@@ -112,7 +112,7 @@ struct ClaudeRateLimitObservationTests {
         #expect(throws: ClaudeRateLimitObservation.ParseError.self) {
             _ = try ClaudeRateLimitObservation.parse(
                 payload(timestamp: "not-a-date"),
-                configDir: "/Users/ben/.claude"
+                configDir: "/Users/alex/.claude"
             )
         }
     }
@@ -123,7 +123,7 @@ struct ClaudeRateLimitObservationTests {
             withJSONObject: ["timestamp": Self.ts, "model": ["id": "x"], "session_id": "s"],
             options: [.fragmentsAllowed]
         )
-        let observation = try ClaudeRateLimitObservation.parse(data, configDir: "/Users/ben/.claude")
+        let observation = try ClaudeRateLimitObservation.parse(data, configDir: "/Users/alex/.claude")
         #expect(observation?.windows.isEmpty == true)
         #expect(observation?.modelId == "x")
         #expect(observation?.sessionId == "s")
@@ -132,7 +132,7 @@ struct ClaudeRateLimitObservationTests {
     @Test("non-object root returns nil (not a statusline payload)")
     func nonObjectRootReturnsNil() throws {
         let data = try JSONSerialization.data(withJSONObject: ["a", "b"], options: [])
-        let observation = try ClaudeRateLimitObservation.parse(data, configDir: "/Users/ben/.claude")
+        let observation = try ClaudeRateLimitObservation.parse(data, configDir: "/Users/alex/.claude")
         #expect(observation == nil)
     }
 
@@ -144,7 +144,7 @@ struct ClaudeRateLimitObservationTests {
         ]
         let data = try JSONSerialization.data(withJSONObject: root, options: [.fragmentsAllowed])
         #expect(throws: ClaudeRateLimitObservation.ParseError.self) {
-            _ = try ClaudeRateLimitObservation.parse(data, configDir: "/Users/ben/.claude")
+            _ = try ClaudeRateLimitObservation.parse(data, configDir: "/Users/alex/.claude")
         }
     }
 

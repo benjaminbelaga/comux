@@ -5,7 +5,7 @@ import Infrastructure
 
 // MARK: - Native Touch Bar Driver
 
-/// Manages native macOS NSTouchBar presentation for Cortex when the dropdown or settings window is open.
+/// Manages native macOS NSTouchBar presentation for Comux when the dropdown or settings window is open.
 @MainActor
 public final class NativeTouchBarDriver: NSObject, NSTouchBarDelegate {
     public static let shared = NativeTouchBarDriver()
@@ -101,10 +101,10 @@ public final class NativeTouchBarDriver: NSObject, NSTouchBarDelegate {
 // MARK: - Touch Bar Identifiers
 
 extension NSTouchBarItem.Identifier {
-    public static let touchBarSummary = NSTouchBarItem.Identifier("fr.yoyaku.cortex.touchbar.summary")
-    public static let touchBarProviders = NSTouchBarItem.Identifier("fr.yoyaku.cortex.touchbar.providers")
-    public static let touchBarRefresh = NSTouchBarItem.Identifier("fr.yoyaku.cortex.touchbar.refresh")
-    public static let touchBarSettings = NSTouchBarItem.Identifier("fr.yoyaku.cortex.touchbar.settings")
+    public static let touchBarSummary = NSTouchBarItem.Identifier("app.comux.Comux.touchbar.summary")
+    public static let touchBarProviders = NSTouchBarItem.Identifier("app.comux.Comux.touchbar.providers")
+    public static let touchBarRefresh = NSTouchBarItem.Identifier("app.comux.Comux.touchbar.refresh")
+    public static let touchBarSettings = NSTouchBarItem.Identifier("app.comux.Comux.touchbar.settings")
 }
 
 // MARK: - SwiftUI Touch Bar Views
@@ -150,7 +150,7 @@ public struct TouchBarActiveProviderBadge: View {
             }
             return name
         }
-        return "Cortex"
+        return "Comux"
     }
 
     private var statusColor: Color {
@@ -240,7 +240,7 @@ public struct TouchBarProviderItem: View {
 }
 
 /// SwiftUI declarative Touch Bar content.
-public struct CortexNativeTouchBar: View {
+public struct ComuxNativeTouchBar: View {
     let monitor: QuotaMonitor
     @State private var settings = AppSettings.shared
 

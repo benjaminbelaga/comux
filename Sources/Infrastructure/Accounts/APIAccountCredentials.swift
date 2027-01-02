@@ -12,7 +12,7 @@ public enum APIAccountCredentials {
     }
 
     /// The copyable key of one account, resolved through the SAME references
-    /// the probe uses (managed Keychain item, OpenCode Go pool slot, Command
+    /// the probe uses (managed Keychain item, OpenCode Go CLI entry, Command
     /// Code CLI slot). nil when the provider has no copyable key — a caller
     /// must never invent one. Values stay in-process: callers hand the result
     /// to a concealed pasteboard, never to a log.
@@ -24,8 +24,6 @@ public enum APIAccountCredentials {
             key = credentials.get(forKey: reference)
         } else if providerId == "opencode-go", let slot = config.probeConfig["externalSlot"] {
             key = OpenCodeCredentialLoader(homeDirectory: homeDirectory).loadPool().first { $0.slot == slot }?.key
-        } else if providerId == "ollama", let slot = config.probeConfig["externalSlot"] {
-            key = OpenCodeCredentialLoader.ollamaCloud(homeDirectory: homeDirectory).loadPool().first { $0.slot == slot }?.key
         } else if providerId == "commandcode", let slot = config.probeConfig["externalSlot"] {
             key = CommandCodeCredentialLoader(homeDirectory: homeDirectory).loadPool().first { $0.slot == slot }?.key
         } else {
@@ -44,7 +42,7 @@ public enum APIAccountCredentials {
         }
     }
 
-    /// Adopt installed CLI slots once; future removals are not undone on launch.
+    /// Adopt installed CLI logins once; future removals are not undone on launch.
     public static func importLocalAccounts(settings: JSONSettingsRepository) {
         for provider in ["opencode-go", "commandcode"] {
             guard !settings.hasImportedAPIAccounts(forProvider: provider) else { continue }
@@ -62,7 +60,7 @@ public enum APIAccountCredentials {
                 let id = "imported-" + slot
                 guard !settings.accounts(forProvider: provider).contains(where: { $0.accountId == id }) else { continue }
                 settings.addAccount(.init(accountId: id, label: label,
-                    probeConfig: ["externalSlot": slot, "source": "native", "accountUUID": UUID().uuidString]),
+                    probeConfig: ["externalSlot": slot, "accountUUID": UUID().uuidString]),
                     forProvider: provider)
             }
             if !entries.isEmpty { settings.setImportedAPIAccounts(forProvider: provider) }

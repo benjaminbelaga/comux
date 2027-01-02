@@ -105,7 +105,7 @@ struct DisplayModeButton: View {
                 Image(systemName: iconName)
                     .font(.system(size: 10, weight: .bold))
 
-                Text(mode.displayLabel)
+                Text(mode.choiceLabel)
                     .font(.system(size: 11, weight: .semibold, design: theme.fontDesign))
             }
             .frame(maxWidth: .infinity)

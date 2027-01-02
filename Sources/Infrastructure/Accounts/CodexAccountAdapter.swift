@@ -76,8 +76,7 @@ public struct CodexAccountAdapter: AccountAdapter, Sendable {
         let clock = now
         let intent = EnrolmentIntent(
             descriptor: account,
-            expectedIdentityEmail: account.verifiedIdentity?.email,
-            targetSource: account.source
+            expectedIdentityEmail: account.verifiedIdentity?.email
         )
         return AsyncStream { continuation in
             let task = Task {

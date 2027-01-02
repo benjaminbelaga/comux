@@ -1,7 +1,7 @@
 import Testing
 import Foundation
 import Domain
-@testable import Cortex
+@testable import Comux
 
 /// D tranche — every typed enrolment state and error renders a non-empty
 /// French label (a new enum case must fail here, never silently render an
@@ -13,8 +13,7 @@ struct CatalogStringsTests {
         AccountDescriptor(
             providerId: "claude",
             label: "STUDIO",
-            profile: .claudeConfigDir("/tmp/x/.claude-studio"),
-            source: .native
+            profile: .claudeConfigDir("/tmp/x/.claude-studio")
         )
     }
 
@@ -83,7 +82,7 @@ struct CatalogStringsTests {
         let title = CatalogStrings.title(for: .quotaPending(descriptor()))
         #expect(title.contains("Connected"))
         #expect(title.contains("pending"))
-        #expect(!title.lowercased().contains("échec"))
+        #expect(!title.lowercased().contains("error"))
     }
 
     @Test("cancelled states that nothing was registered")

@@ -31,7 +31,7 @@ struct VercelSettingsRepositoryTests {
         #expect(repository.getVercelApiKey() == "vck_test")
         #expect(repository.hasVercelApiKey() == true)
         #expect(secureCredentials.get(forKey: CredentialKey.vercelApiKey) == "vck_test")
-        #expect(defaults.object(forKey: "com.claudebar.credentials.vercel-api-key") == nil)
+        #expect(defaults.object(forKey: "app.comux.Comux.credentials.vercel-api-key") == nil)
 
         #expect(repository.deleteVercelApiKey() == true)
         #expect(repository.getVercelApiKey() == nil)
@@ -69,117 +69,11 @@ struct VercelSettingsRepositoryTests {
         #expect(repository.getVercelApiKey() == "vck_test")
         #expect(repository.hasVercelApiKey() == true)
         #expect(secureCredentials.get(forKey: CredentialKey.vercelApiKey) == "vck_test")
-        #expect(credentials.object(forKey: "com.claudebar.credentials.vercel-api-key") == nil)
+        #expect(credentials.object(forKey: "app.comux.Comux.credentials.vercel-api-key") == nil)
 
         #expect(repository.deleteVercelApiKey() == true)
         #expect(repository.getVercelApiKey() == nil)
         #expect(repository.hasVercelApiKey() == false)
-    }
-
-    @Test
-    func `user defaults repository migrates legacy Vercel API key`() {
-        let suiteName = "VercelLegacySettingsTests.\(UUID().uuidString)"
-        let secureSuiteName = "VercelLegacySecureTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        let secureDefaults = UserDefaults(suiteName: secureSuiteName)!
-        let secureCredentials = UserDefaultsCredentialRepository(defaults: secureDefaults)
-        defer {
-            defaults.removePersistentDomain(forName: suiteName)
-            secureDefaults.removePersistentDomain(forName: secureSuiteName)
-        }
-        defaults.set("legacy-key", forKey: "com.claudebar.credentials.vercel-api-key")
-        let repository = UserDefaultsProviderSettingsRepository(
-            userDefaults: defaults,
-            secureCredentials: secureCredentials
-        )
-
-        #expect(repository.getVercelApiKey() == "legacy-key")
-        #expect(secureCredentials.get(forKey: CredentialKey.vercelApiKey) == "legacy-key")
-        #expect(defaults.object(forKey: "com.claudebar.credentials.vercel-api-key") == nil)
-    }
-
-    @Test
-    func `user defaults repository preserves legacy Vercel API key when secure migration fails`() {
-        let suiteName = "VercelFailedMigrationTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        defaults.set("legacy-key", forKey: "com.claudebar.credentials.vercel-api-key")
-        let repository = UserDefaultsProviderSettingsRepository(
-            userDefaults: defaults,
-            secureCredentials: FailingCredentialRepository()
-        )
-
-        #expect(repository.getVercelApiKey() == "legacy-key")
-        #expect(defaults.string(forKey: "com.claudebar.credentials.vercel-api-key") == "legacy-key")
-    }
-
-    @Test
-    func `JSON repository migrates legacy Vercel API key`() {
-        let tempDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("VercelLegacyJSONTests.\(UUID().uuidString)")
-        let suiteName = "VercelLegacyJSONCredentialsTests.\(UUID().uuidString)"
-        let secureSuiteName = "VercelLegacyJSONSecureTests.\(UUID().uuidString)"
-        let credentials = UserDefaults(suiteName: suiteName)!
-        let secureDefaults = UserDefaults(suiteName: secureSuiteName)!
-        let secureCredentials = UserDefaultsCredentialRepository(defaults: secureDefaults)
-        defer {
-            try? FileManager.default.removeItem(at: tempDirectory)
-            credentials.removePersistentDomain(forName: suiteName)
-            secureDefaults.removePersistentDomain(forName: secureSuiteName)
-        }
-        credentials.set("legacy-key", forKey: "com.claudebar.credentials.vercel-api-key")
-        let repository = JSONSettingsRepository(
-            store: JSONSettingsStore(fileURL: tempDirectory.appendingPathComponent("settings.json")),
-            credentials: credentials,
-            secureCredentials: secureCredentials
-        )
-
-        #expect(repository.getVercelApiKey() == "legacy-key")
-        #expect(secureCredentials.get(forKey: CredentialKey.vercelApiKey) == "legacy-key")
-        #expect(credentials.object(forKey: "com.claudebar.credentials.vercel-api-key") == nil)
-    }
-
-    @Test
-    func `JSON repository preserves legacy Vercel API key when secure migration fails`() {
-        let tempDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("VercelFailedMigrationJSONTests.\(UUID().uuidString)")
-        let suiteName = "VercelFailedMigrationJSONCredentialsTests.\(UUID().uuidString)"
-        let credentials = UserDefaults(suiteName: suiteName)!
-        defer {
-            try? FileManager.default.removeItem(at: tempDirectory)
-            credentials.removePersistentDomain(forName: suiteName)
-        }
-        credentials.set("legacy-key", forKey: "com.claudebar.credentials.vercel-api-key")
-        let repository = JSONSettingsRepository(
-            store: JSONSettingsStore(fileURL: tempDirectory.appendingPathComponent("settings.json")),
-            credentials: credentials,
-            secureCredentials: FailingCredentialRepository()
-        )
-
-        #expect(repository.getVercelApiKey() == "legacy-key")
-        #expect(credentials.string(forKey: "com.claudebar.credentials.vercel-api-key") == "legacy-key")
-    }
-
-    @Test
-    func `failed secure overwrite preserves the legacy Vercel API key`() {
-        let tempDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("VercelFailedOverwriteJSONTests.\(UUID().uuidString)")
-        let suiteName = "VercelFailedOverwriteJSONCredentialsTests.\(UUID().uuidString)"
-        let credentials = UserDefaults(suiteName: suiteName)!
-        defer {
-            try? FileManager.default.removeItem(at: tempDirectory)
-            credentials.removePersistentDomain(forName: suiteName)
-        }
-        credentials.set("legacy-key", forKey: "com.claudebar.credentials.vercel-api-key")
-        let repository = JSONSettingsRepository(
-            store: JSONSettingsStore(fileURL: tempDirectory.appendingPathComponent("settings.json")),
-            credentials: credentials,
-            secureCredentials: FailingCredentialRepository(storedValue: "stale-secure-key")
-        )
-
-        repository.saveVercelApiKey("replacement-key")
-
-        #expect(credentials.string(forKey: "com.claudebar.credentials.vercel-api-key") == "legacy-key")
     }
 
     @Test

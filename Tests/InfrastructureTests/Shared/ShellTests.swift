@@ -48,13 +48,13 @@ struct ShellTests {
     @Test
     func `posix which command format`() {
         let args = Shell.posix.whichArguments(for: "claude")
-        #expect(args == ["-l", "-c", "which claude"])
+        #expect(args == ["-l", "-c", "/usr/bin/which claude"])
     }
 
     @Test
     func `fish which command format`() {
         let args = Shell.fish.whichArguments(for: "codex")
-        #expect(args == ["-l", "-c", "which codex"])
+        #expect(args == ["-l", "-c", "/usr/bin/which codex"])
     }
 
     @Test
@@ -66,7 +66,7 @@ struct ShellTests {
     @Test
     func `which command allows dots and hyphens in tool names`() {
         let args = Shell.posix.whichArguments(for: "my-tool.sh")
-        #expect(args == ["-l", "-c", "which my-tool.sh"])
+        #expect(args == ["-l", "-c", "/usr/bin/which my-tool.sh"])
     }
 
     @Test
@@ -109,6 +109,14 @@ struct ShellTests {
     }
 
     // MARK: - Output Parsing Tests
+
+    @Test
+    func rejectsAliasesAndFunctionBodies() {
+        #expect(Shell.posix.parseWhichOutput("codex is a shell function") == nil)
+        #expect(Shell.posix.parseWhichOutput("/tmp/one\n/tmp/two") == nil)
+        #expect(Shell.fish.parseWhichOutput("alias claude=wrapper") == nil)
+        #expect(Shell.posix.parseWhichOutput("/Users/Some Name/bin/codex") == "/Users/Some Name/bin/codex")
+    }
 
     @Test
     func `posix parses simple path output`() {

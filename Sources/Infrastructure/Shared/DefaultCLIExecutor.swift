@@ -75,7 +75,7 @@ public struct DefaultCLIExecutor: CLIExecutor {
     /// Dedicated queue for blocking PTY runs, kept off the Swift cooperative
     /// pool. Concurrent so providers still refresh in parallel.
     private static let executionQueue = DispatchQueue(
-        label: "fr.yoyaku.cortex.cli-execution",
+        label: "app.comux.Comux.cli-execution",
         qos: .utility,
         attributes: .concurrent
     )

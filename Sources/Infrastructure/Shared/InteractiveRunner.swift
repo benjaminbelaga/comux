@@ -180,7 +180,11 @@ public struct InteractiveRunner: Sendable {
         let runElapsed = CFAbsoluteTimeGetCurrent() - runStart
         AppLog.probes.debug("InteractiveRunner: process execution took \(String(format: "%.3f", runElapsed))s")
 
-        guard let text = String(data: buffer, encoding: .utf8), !text.isEmpty else {
+        // A chunk boundary can split a multi-byte character (the CLI writes its
+        // frames in 1 KiB pieces): decode with replacement. Bytes that are not
+        // UTF-8 are not a timeout — only an empty capture is.
+        let text = String(decoding: buffer, as: UTF8.self)
+        guard !text.isEmpty else {
             throw RunError.timedOut
         }
 
@@ -270,9 +274,12 @@ public struct InteractiveRunner: Sendable {
         let idleTimeout: TimeInterval = 3.0  // Exit if no new meaningful data for 3 seconds
 
         let promptResponses = options.autoResponses.map {
-            (prompt: Data($0.key.utf8), response: Data($0.value.utf8))
+            (prompt: Data($0.key.utf8), screenPrompt: Self.collapsingSpaces($0.key), response: Data($0.value.utf8))
         }
         var respondedPrompts = Set<Data>()
+        var screen = ""
+        var screenSize = -1
+        var inspectedIdleSize = -1
 
         while Date() < deadline {
             let previousSize = buffer.count
@@ -286,9 +293,19 @@ public struct InteractiveRunner: Sendable {
                 }
             }
 
-            // Auto-respond to any recognized prompts
+            // Auto-respond to any recognized prompts. Claude Code paints its
+            // dialogs with cursor moves (ESC[nG) between words instead of
+            // spaces, so a multi-word prompt never appears verbatim in the raw
+            // bytes: match the raw buffer OR its screen text.
+            // Only while a prompt is still unanswered, and only over the tail a
+            // dialog can live in — never a quadratic re-scan of a long run.
+            let pending = promptResponses.contains { !respondedPrompts.contains($0.prompt) }
+            if pending, buffer.count != screenSize {
+                screen = Self.screenText(buffer.suffix(Self.screenWindow))
+                screenSize = buffer.count
+            }
             for item in promptResponses where !respondedPrompts.contains(item.prompt) {
-                if buffer.range(of: item.prompt) != nil {
+                if buffer.range(of: item.prompt) != nil || screen.contains(item.screenPrompt) {
                     try? handle.write(contentsOf: item.response)
                     respondedPrompts.insert(item.prompt)
                     lastMeaningfulDataTime = Date()  // Reset idle timer after responding
@@ -301,10 +318,15 @@ public struct InteractiveRunner: Sendable {
             // Exit if we have meaningful output and no new meaningful data for
             // idleTimeout — unless the screen says it is still filling in, in
             // which case idle means "waiting on the network", not "done".
-            if hasMeaningfulContent(buffer),
-               Date().timeIntervalSince(lastMeaningfulDataTime) > idleTimeout,
-               !isAwaitingCompletion(buffer, rule: options.completionRule) {
-                break
+            // Both checks decode the append-only capture. Inspect each size
+            // once, only after it has gone quiet, not every 60 ms while painting.
+            if buffer.count != inspectedIdleSize,
+               Date().timeIntervalSince(lastMeaningfulDataTime) > idleTimeout {
+                inspectedIdleSize = buffer.count
+                if hasMeaningfulContent(buffer),
+                   !isAwaitingCompletion(buffer, rule: options.completionRule) {
+                    break
+                }
             }
 
             usleep(60000)
@@ -323,23 +345,9 @@ public struct InteractiveRunner: Sendable {
             return !data.isEmpty  // Non-UTF8 binary data is considered meaningful
         }
 
-        // Strip OSC sequences (terminal title updates like "✶ Claude Code")
-        // OSC format: ESC ] ... BEL  or  ESC ] ... ESC \
-        var stripped = text
-        if let oscRegex = Self.oscRegex {
-            stripped = oscRegex.stringByReplacingMatches(
-                in: stripped,
-                range: NSRange(stripped.startIndex..., in: stripped),
-                withTemplate: ""
-            )
-        }
-
-        // Strip other non-printing control sequences
-        stripped = stripped.replacingOccurrences(of: "\u{1B}", with: "")
-        stripped = stripped.replacingOccurrences(of: "\u{07}", with: "")  // BEL
-
-        // Check if anything meaningful remains
-        let meaningful = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Escape sequences (titles, terminal queries, mode switches) are not
+        // output: only text a terminal would show resets the idle timer.
+        let meaningful = Self.strippingEscapes(text).trimmingCharacters(in: .whitespacesAndNewlines)
         return !meaningful.isEmpty
     }
     
@@ -371,9 +379,51 @@ public struct InteractiveRunner: Sendable {
     ///            `true` if data is non-UTF8 (binary data), `false` otherwise
     /// Whether the captured screen is still filling in under `rule`.
     /// Returns false when there is no rule, so runs without one are unchanged.
+    ///
+    /// The markers are matched against the screen text, never the raw bytes:
+    /// Claude Code paints multi-word lines with column moves between the words
+    /// (`Current\u{1B}[11Gsession`, `62%\u{1B}[58Gused`), so a multi-word marker
+    /// is absent from the bytes. Matched raw, « Loading usage data » never held
+    /// a run open (#271's wait was inert), and a single-word pending marker
+    /// held every run until the timeout because no ready marker could match
+    /// (Comux #186, rolled back by #187).
     internal func isAwaitingCompletion(_ data: Data, rule: CLICompletionRule?) -> Bool {
-        guard let rule, let text = String(data: data, encoding: .utf8) else { return false }
-        return rule.isPending(text)
+        guard let rule else { return false }
+        return rule.isPending(Self.screenText(data))
+    }
+
+    /// The text a terminal would show: cursor-forward / column moves
+    /// (`ESC[nC`, `ESC[nG`) become one space, every other escape sequence is
+    /// dropped, and runs of spaces collapse to one.
+    static func screenText(_ data: Data) -> String {
+        var text = String(decoding: data, as: UTF8.self)
+        text = text.replacingOccurrences(of: #"\x1B\[[0-9]*[CG]"#, with: " ", options: .regularExpression)
+        return collapsingSpaces(strippingEscapes(text))
+    }
+
+    /// `text` without any escape sequence (ECMA-48): OSC and DCS/APC/PM strings,
+    /// CSI with private markers and intermediates (`ESC[>0q`, `ESC[<u`,
+    /// `ESC[>4;2m`, `ESC[?2004h`), and two-character escapes (`ESC 7`, `ESC 8`,
+    /// `ESC(B`). Claude Code opens every session with such queries and mode
+    /// switches; read as text they left « 78[>0q[>4m[<u », which counted as
+    /// output, so an idle gap before the first frame ended the capture.
+    static func strippingEscapes(_ text: String) -> String {
+        var text = text
+        if let oscRegex = oscRegex {
+            text = oscRegex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }
+        text = text.replacingOccurrences(of: #"\x1B[P_^X][\s\S]*?\x1B\\"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\x1B\[[0-?]*[ -/]*[@-~]"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\x1B[ -/]*[0-~]"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: "\u{1B}", with: "")
+        return text.replacingOccurrences(of: "\u{07}", with: "")
+    }
+
+    /// Bytes of the buffer's tail scanned for prompts (a dialog is recent output).
+    static let screenWindow = 16 * 1024
+
+    static func collapsingSpaces(_ text: String) -> String {
+        text.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
     }
 
     internal func hasMeaningfulContent(_ data: Data) -> Bool {
@@ -382,32 +432,8 @@ public struct InteractiveRunner: Sendable {
             return !data.isEmpty
         }
         
-        // Strip CSI sequences: ESC[ followed by parameters and final byte
-        var stripped = text.replacingOccurrences(
-            of: #"\x1B\[[0-9;?]*[A-Za-z]"#,
-            with: "",
-            options: .regularExpression
-        )
-        
-        // Strip charset designation sequences: ESC( or ESC) followed by charset
-        stripped = stripped.replacingOccurrences(
-            of: #"\x1B[\(\)][AB012]"#,
-            with: "",
-            options: .regularExpression
-        )
-        
-        // Strip OSC sequences using cached regex
-        if let oscRegex = Self.oscRegex {
-            stripped = oscRegex.stringByReplacingMatches(
-                in: stripped,
-                range: NSRange(stripped.startIndex..., in: stripped),
-                withTemplate: ""
-            )
-        }
-        
-        // Strip remaining lone ESC characters
-        stripped = stripped.replacingOccurrences(of: "\u{1B}", with: "")
-        
+        let stripped = Self.strippingEscapes(text)
+
         // Check if anything meaningful remains after stripping whitespace
         let meaningful = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
         return !meaningful.isEmpty

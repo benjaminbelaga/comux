@@ -8,17 +8,17 @@ struct PortDiscoveryTests {
     func `port file path is under dot-claude directory`() {
         let path = PortDiscovery.portFilePath
         #expect(path.contains(".claude"))
-        #expect(path.hasSuffix("claudebar-hook-port"))
+        #expect(path.hasSuffix("comux-app-hook-port"))
     }
 
     @Test
     func `write and read port round-trips`() throws {
         // Write port
-        try PortDiscovery.writePort(19847)
+        try PortDiscovery.writePort(19947)
 
         // Read it back
         let port = PortDiscovery.readPort()
-        #expect(port == 19847)
+        #expect(port == 19947)
 
         // Clean up
         PortDiscovery.removePortFile()

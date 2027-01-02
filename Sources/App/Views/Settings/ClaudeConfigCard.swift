@@ -6,6 +6,34 @@ import Infrastructure
 struct ClaudeConfigCard: View {
     let monitor: QuotaMonitor
 
+    /// What is known of the OAuth connection. Not read is not "none".
+    enum Connection: Equatable {
+        case reading, found, missing, unread
+
+        nonisolated static func read(_ loader: ClaudeCredentialLoader) -> Connection {
+            do { return try loader.readCredentials() == nil ? .missing : .found }
+            catch { return .unread }
+        }
+
+        var text: String {
+            switch self {
+            case .reading: "Reading the connection…"
+            case .found: "OAuth credentials found"
+            case .missing: "No OAuth credentials found"
+            case .unread: "Keychain not read"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .reading: "hourglass"
+            case .found: "checkmark.circle.fill"
+            case .missing: "exclamationmark.triangle.fill"
+            case .unread: "questionmark.circle"
+            }
+        }
+    }
+
     @State private var settings = AppSettings.shared
     @Environment(\.appTheme) private var theme
 
@@ -14,6 +42,7 @@ struct ClaudeConfigCard: View {
     @State private var claudeProbeMode: ClaudeProbeMode = .cli
     @State private var claudeCliFallbackEnabled: Bool = true
     @State private var budgetInput: String = ""
+    @State private var connection = Connection.reading
 
     var body: some View {
         VStack(spacing: 12) {
@@ -118,7 +147,7 @@ struct ClaudeConfigCard: View {
                 .pickerStyle(.segmented)
                 .onChange(of: claudeProbeMode) { _, newValue in
                     settings.claude.setClaudeProbeMode(newValue)
-                    // In API mode Cortex caches usage data for 15 min to stay
+                    // In API mode Comux caches usage data for 15 min to stay
                     // under Anthropic's API rate limits, so a faster background
                     // cadence is wasted (calls just return the cache). Snap an
                     // enabled sub-15-min interval up to 15 min (issue #204); leave
@@ -172,9 +201,6 @@ struct ClaudeConfigCard: View {
             }
 
             if claudeProbeMode == .api {
-                let credentialLoader = ClaudeCredentialLoader()
-                let hasCredentials = credentialLoader.loadCredentials() != nil
-
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 10))
@@ -187,16 +213,19 @@ struct ClaudeConfigCard: View {
                 }
 
                 HStack(spacing: 6) {
-                    Image(systemName: hasCredentials ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    Image(systemName: connection.symbol)
                         .font(theme.font(size: 10))
-                        .foregroundStyle(hasCredentials ? theme.statusHealthy : theme.statusWarning)
 
-                    Text(hasCredentials ? "OAuth credentials found" : "No OAuth credentials found")
+                    Text(connection.text)
                         .font(theme.font(size: 9, weight: .semibold))
-                        .foregroundStyle(hasCredentials ? theme.statusHealthy : theme.statusWarning)
+                }
+                .foregroundStyle(connectionTint)
+                // Off the main actor: the Keychain can wait on a prompt.
+                .task {
+                    connection = await Task.detached { Connection.read(ClaudeCredentialLoader()) }.value
                 }
 
-                if !hasCredentials {
+                if connection == .missing {
                     Text("Run `claude` in terminal to authenticate, then credentials will be available.")
                         .font(theme.font(size: 9, weight: .medium))
                         .foregroundStyle(theme.textTertiary)
@@ -218,6 +247,14 @@ struct ClaudeConfigCard: View {
                     settings.claude.setClaudeCliFallbackEnabled(newValue)
                 }
             }
+        }
+    }
+
+    private var connectionTint: Color {
+        switch connection {
+        case .reading: theme.textTertiary
+        case .found: theme.statusHealthy
+        case .missing, .unread: theme.statusWarning
         }
     }
 

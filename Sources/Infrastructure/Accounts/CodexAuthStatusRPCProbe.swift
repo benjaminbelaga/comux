@@ -58,7 +58,7 @@ public struct CodexAuthStatusRPCProbe: CodexAuthStatusProbing {
             let reply = try await withTimeout(timeout) {
                 try transport.send(JSONSerialization.data(withJSONObject: [
                     "id": 0, "method": "initialize", "params": [
-                        "clientInfo": ["name": "cortex", "version": "2.0.0"]
+                        "clientInfo": ["name": "comux", "version": "2.0.0"]
                     ]
                 ]))
                 _ = try await Self.receiveReply(transport, id: 0)
@@ -100,7 +100,7 @@ public struct CodexAuthStatusRPCProbe: CodexAuthStatusProbing {
     }
 
     /// Parses a JSON-RPC reply envelope into `CodexAuthStatus`. Tolerant by
-    /// design: the app-server schema lives outside Cortex, so the parser
+    /// design: the app-server schema lives outside Comux, so the parser
     /// accepts both camelCase and snake_case spellings and ignores unknown
     /// keys. An error envelope, a missing result, or a result without an
     /// account/email means NOT logged in (nil identity), never a crash.

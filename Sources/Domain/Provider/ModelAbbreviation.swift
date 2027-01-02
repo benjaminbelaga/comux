@@ -2,18 +2,12 @@ import Foundation
 
 /// Canonical model id → short display abbreviation mapping.
 ///
-/// Single source of truth lives in `~/repos/llm-router/config/providers.yaml`
-/// under `display_abbreviations` (rules/81: data in registered SSOT, never
-/// duplicated). The build phase `regen-model-abbrev.sh` (and Tuist's
-/// preBuildScripts) renders the YAML into
-/// `ModelAbbreviation.generated.json` next to this file. The Swift runtime
-/// reads that JSON so adding a new model id is a one-line YAML edit + a
-/// rebuild — no Swift code change.
+/// The Swift runtime reads the committed `ModelAbbreviation.generated.json`
+/// next to this file, so adding a model id is a one-line JSON edit.
 ///
 /// Terminal-safe values only: BMP Plane 0 characters (`◆`, `◎`, `K`, `Q`,
 /// `Z`, `M`, `A`, `∞`, `›`), 1–7 chars, no Nerd Font PUA (issue
-/// anthropics/claude-code#49270). See `rules/05b` for the MiniMax-side
-/// counterpart of the same convention.
+/// anthropics/claude-code#49270).
 public enum ModelAbbreviation {
 
     /// Bundle resource name (`Bundle.module.url(forResource:)`).
@@ -68,7 +62,7 @@ public enum ModelAbbreviation {
         // Tuist merges static-framework resources into the main app bundle, so
         // Bundle.module (SPM-style) is unavailable for the Domain framework —
         // we read from the main bundle instead. The JSON lives at
-        // Cortex.app/Contents/Resources/ModelAbbreviation.generated.json after
+        // Comux.app/Contents/Resources/ModelAbbreviation.generated.json after
         // the build phase `regen-model-abbrev.sh` has run.
         guard let url = Bundle.main.url(
             forResource: resourceName,

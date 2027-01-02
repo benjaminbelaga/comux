@@ -7,25 +7,28 @@ public protocol KimiTokenProviding: Sendable {
     func resolveToken() throws -> String
 }
 
-/// Resolves the legacy direct-Kimi authentication token from the environment.
-///
-/// Router-backed quota reads are supplied by llm-router. Keeping this bounded
-/// fallback supports upstream/manual profiles without requiring a browser-cookie
-/// package whose current releases require a newer Swift toolchain than the app.
+/// Resolves the Kimi authentication value: `KIMI_AUTH_TOKEN` from the
+/// environment first, then the one pasted in Settings. An app opened from the
+/// Finder does not inherit the shell environment, so pasting is the usual path.
 public struct KimiCookieTokenProvider: KimiTokenProviding {
-    public init() {}
+    private let environment: [String: String]
+    private let pasted: @Sendable () -> String?
+
+    public init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        pasted: @escaping @Sendable () -> String? = { nil }
+    ) {
+        self.environment = environment
+        self.pasted = pasted
+    }
 
     public func resolveToken() throws -> String {
-        if let envToken = ProcessInfo.processInfo.environment["KIMI_AUTH_TOKEN"],
-           !envToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
-            AppLog.probes.debug("Kimi: Using token from KIMI_AUTH_TOKEN env var")
-            return envToken
+        for candidate in [environment["KIMI_AUTH_TOKEN"], pasted()] {
+            if let value = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+                return value
+            }
         }
-
-        AppLog.probes.error(
-            "Kimi: KIMI_AUTH_TOKEN is missing; authenticate the Kimi CLI for llm-router instead."
-        )
+        AppLog.probes.error("Kimi: no kimi-auth value. Paste it in Settings or set KIMI_AUTH_TOKEN.")
         throw ProbeError.authenticationRequired
     }
 }

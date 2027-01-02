@@ -183,7 +183,12 @@ public struct ClaudeAPIUsageProbe: UsageProbe, @unchecked Sendable {
 
     public func isAvailable() async -> Bool {
         if cache.get() != nil { return true }
-        return credentialLoader.loadCredentials() != nil
+        do { return try credentialLoader.readCredentials() != nil }
+        catch {
+            // The Keychain could not be read: that is not "no credentials".
+            // Let probe() run so the failure is reported instead of hiding.
+            return true
+        }
     }
 
     public func probe() async throws -> UsageSnapshot {
@@ -206,10 +211,9 @@ public struct ClaudeAPIUsageProbe: UsageProbe, @unchecked Sendable {
         // Only update cache when loading from file (not from cache hit) to preserve TTL
         // 仅在从文件加载时更新缓存，避免滑动续期导致 TTL 永不过期
         let fromCache = cache.get()
-        guard var credentials = fromCache ?? credentialLoader.loadCredentials() else {
+        guard var credentials = try fromCache ?? credentialLoader.readCredentials() else {
             // Name both places we looked. On macOS `claude login` writes only
-            // the Keychain, so "no credentials" almost always means the
-            // Keychain read failed — and `loadFromKeychain` logs why (#271).
+            // the Keychain (#271). A Keychain that was not read throws above.
             AppLog.probes.error(
                 "Claude API: no credentials in \(credentialLoader.credentialsFilePath) or the 'Claude Code-credentials' Keychain item"
             )
@@ -383,7 +387,7 @@ public struct ClaudeAPIUsageProbe: UsageProbe, @unchecked Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
-        request.setValue("Cortex", forHTTPHeaderField: "User-Agent")
+        request.setValue("Comux", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = timeout
 
         AppLog.probes.debug("Claude API: Fetching usage...")

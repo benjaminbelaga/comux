@@ -78,8 +78,7 @@ public struct ClaudeAccountAdapter: AccountAdapter, Sendable {
         let clock = now
         let intent = EnrolmentIntent(
             descriptor: account,
-            expectedIdentityEmail: account.verifiedIdentity?.email,
-            targetSource: account.source
+            expectedIdentityEmail: account.verifiedIdentity?.email
         )
         return AsyncStream { continuation in
             let task = Task {
@@ -292,7 +291,7 @@ public struct ClaudeAccountAdapter: AccountAdapter, Sendable {
         continuation: AsyncStream<EnrolmentState>.Continuation
     ) {
         continuation.yield(.identityConfirmed(descriptor, identity: identity))
-        // The registrar (mode router) or the ClaudeProvider (mode autonomous) is
+        // The registrar or the ClaudeProvider is
         // responsible for the first quota refresh that moves us out of
         // `.quotaPending`; the adapter only knows "identity proven". The service
         // layer consumes the stream and decides to flip to quotaReceived once the

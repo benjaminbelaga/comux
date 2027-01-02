@@ -23,10 +23,23 @@ public struct ClaudeCLIAccountStatusValidator: ClaudeAccountStatusValidating {
         self.timeout = timeout
     }
 
+    /// The default login is read without `CLAUDE_CONFIG_DIR`: with it, Claude Code
+    /// looks for another Keychain item and reports the account as logged out.
+    static func environment(
+        for configDirectory: String,
+        home: String = NSHomeDirectory()
+    ) -> (exclusions: [String], additions: [String: String]) {
+        guard let directory = ClaudeProfileLocation.customDirectory(configDirectory, home: home) else {
+            return (["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR"], [:])
+        }
+        return (["CLAUDE_CODE_OAUTH_TOKEN"], ["CLAUDE_CONFIG_DIR": directory])
+    }
+
     public func authenticatedAccount(configDirectory: String) async -> ClaudeAuthenticatedAccount? {
+        let environment = Self.environment(for: configDirectory)
         let executor = DefaultCLIExecutor(
-            environmentExclusions: ["CLAUDE_CODE_OAUTH_TOKEN"],
-            environmentAdditions: ["CLAUDE_CONFIG_DIR": configDirectory]
+            environmentExclusions: environment.exclusions,
+            environmentAdditions: environment.additions
         )
         guard let binary = executor.locate("claude"),
               let result = try? await executor.execute(

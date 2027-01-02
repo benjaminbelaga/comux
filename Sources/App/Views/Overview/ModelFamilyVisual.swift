@@ -4,9 +4,9 @@ import Domain
 /// Visual identity for a model FAMILY (the weights that ran), as opposed to a
 /// provider (the subscription). Used by the usage panel's "by model" split so
 /// DeepSeek reached through OpenCode Go, Ollama Cloud or Command Code all show
-/// the DeepSeek whale — one identity per family (Ben 2026-09-23).
+/// the DeepSeek whale — one identity per family.
 ///
-/// Keys are the router's `by_family` names (`deepseek`, `qwen`, `glm`, `kimi`,
+/// Keys are the model family names (`deepseek`, `qwen`, `glm`, `kimi`,
 /// `minimax`, `mimo`, `claude`, `gpt`, plus `muse`, `gemini`, `other`). Unknown
 /// families degrade to a neutral identity, never disappear.
 enum ModelFamilyVisual {

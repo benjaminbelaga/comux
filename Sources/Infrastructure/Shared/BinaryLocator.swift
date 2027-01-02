@@ -18,6 +18,8 @@ import Foundation
 public struct BinaryLocator: Sendable {
     public init() {}
 
+    static let nodeRuntimePaths = ["/opt/homebrew/opt/node@22/bin", "/usr/local/opt/node@22/bin"]
+
     /// Common paths where CLI tools are installed on macOS.
     /// These are checked as fallback when the shell `which` doesn't work
     /// (e.g., in menu bar apps launched by launchd with limited PATH).
@@ -33,6 +35,9 @@ public struct BinaryLocator: Sendable {
             // Homebrew (Apple Silicon and Intel)
             "/opt/homebrew/bin",
             "/usr/local/bin",
+            // A keg-only Homebrew Node is not on PATH, and CLI shims need it.
+            nodeRuntimePaths[0],
+            nodeRuntimePaths[1],
             // Nix
             "\(home)/.nix-profile/bin",
             "/run/current-system/sw/bin",
@@ -165,7 +170,9 @@ public struct BinaryLocator: Sendable {
 
             guard let output = String(data: data, encoding: .utf8) else { return nil }
 
-            return shell.parseWhichOutput(output)
+            guard let path = shell.parseWhichOutput(output),
+                  FileManager.default.isExecutableFile(atPath: path) else { return nil }
+            return path
         } catch {
             let elapsed = CFAbsoluteTimeGetCurrent() - startTime
             AppLog.probes.debug("BinaryLocator.whichViaShell('\(tool)') failed after \(String(format: "%.3f", elapsed))s")
@@ -231,11 +238,20 @@ public struct BinaryLocator: Sendable {
     ///
     /// - Returns: The full PATH string from the user's shell, or system PATH as fallback
     public static func shellPath() -> String {
-        shellPathCache.value(
+        appendingNodeRuntimePaths(to: shellPathCache.value(
             for: shellPathCacheKey,
             ttl: { _ in shellPathTTL },
             compute: { computeShellPath() }
-        )
+        ))
+    }
+
+    static func appendingNodeRuntimePaths(to path: String,
+                                         directoryExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> String {
+        var entries = path.split(separator: ":").map(String.init)
+        for directory in nodeRuntimePaths where !entries.contains(directory) && directoryExists(directory) {
+            entries.append(directory)
+        }
+        return entries.joined(separator: ":")
     }
 
     /// Uncached login-shell `PATH` lookup.

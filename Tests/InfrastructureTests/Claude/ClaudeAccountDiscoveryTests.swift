@@ -61,6 +61,19 @@ struct ClaudeAccountDiscoveryTests {
         #expect(result == existing)
         #expect(validator.calls == [])
     }
+
+    @Test("asks for the default login without CLAUDE_CONFIG_DIR, and for the others with it")
+    func environmentOfEachLogin() {
+        let home = "/Users/example"
+        for folder in [home, home + "/.claude"] {
+            let login = ClaudeCLIAccountStatusValidator.environment(for: folder, home: home)
+            #expect(login.additions.isEmpty)
+            #expect(login.exclusions.contains("CLAUDE_CONFIG_DIR"))
+        }
+        let work = ClaudeCLIAccountStatusValidator.environment(for: home + "/.claude-work", home: home)
+        #expect(work.additions == ["CLAUDE_CONFIG_DIR": home + "/.claude-work"])
+        #expect(!work.exclusions.contains("CLAUDE_CONFIG_DIR"))
+    }
 }
 
 private final class StubAccountValidator: ClaudeAccountStatusValidating, @unchecked Sendable {
@@ -82,7 +95,7 @@ private struct Fixture {
 
     init(directories: [String]) throws {
         root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CortexDiscoveryTests-")
+            .appendingPathComponent("ComuxDiscoveryTests-")
             .appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         for directory in directories {

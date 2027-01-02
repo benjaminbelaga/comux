@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 import Testing
 import Infrastructure
-@testable import Cortex
+@testable import Comux
 @testable import Domain
 
 @Suite("Status item rendering")
@@ -12,9 +12,9 @@ struct StatusItemRenderingTests {
     @Test("build provenance reads full SHA UTC timestamp and clean marker")
     func buildProvenanceReadsStampedValues() {
         let provenance = BuildProvenance(infoDictionary: [
-            "CortexGitSHA": "0123456789abcdef0123456789abcdef01234567",
-            "CortexBuildUTC": "2026-08-21T08:00:00Z",
-            "CortexGitDirty": false,
+            "ComuxGitSHA": "0123456789abcdef0123456789abcdef01234567",
+            "ComuxBuildUTC": "2026-08-21T08:00:00Z",
+            "ComuxGitDirty": false,
         ])
 
         #expect(provenance.gitSHA.count == 40)
@@ -41,8 +41,8 @@ struct StatusItemRenderingTests {
         #expect(StatusBarDualBarImageRenderer.fillWidth(for: 100) == 60)
     }
 
-    @Test("Cortex brain is black in light mode and white in dark mode")
-    func cortexBrainTracksMacOSAppearance() {
+    @Test("Comux brain is black in light mode and white in dark mode")
+    func comuxBrainTracksMacOSAppearance() {
         #expect(StatusItemLabelDriver.brainColor(isDarkAppearance: false) == .black)
         #expect(StatusItemLabelDriver.brainColor(isDarkAppearance: true) == .white)
     }

@@ -9,7 +9,7 @@ import Mockable
 struct AlibabaProviderTests {
 
     private func makeSettingsRepository() -> UserDefaultsProviderSettingsRepository {
-        let suiteName = "com.claudebar.test.\(UUID().uuidString)"
+        let suiteName = "app.comux.Comux.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         return UserDefaultsProviderSettingsRepository(userDefaults: defaults)
     }

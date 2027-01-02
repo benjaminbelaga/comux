@@ -1,10 +1,7 @@
 .build
 .DS_Store
 Package.resolved
-# ... except the Tuist dependency lock, which IS tracked for reproducible
-# installs (verified: `tuist install` ×2 produces a byte-identical file).
-# The root throwaway test manifest (Package.swift, untracked by design)
-# keeps its own ignored lock.
+# ... except the Tuist dependency lock, which is tracked for reproducible installs.
 !Tuist/Package.resolved
 
 # Tuist generated (regenerate with: tuist generate)

@@ -94,8 +94,8 @@ public final class TouchBarQuotaView: NSView {
 
     public override func touchesBegan(with event: NSEvent) {
         guard let _ = event.touches(matching: .any, in: self).first else { return }
-        // Tapping anywhere on the Touch Bar quota view opens Cortex
-        if let url = URL(string: "claudebar://open") {
+        // Tapping anywhere on the Touch Bar quota view opens Comux
+        if let url = URL(string: "comux://open") {
             NSWorkspace.shared.open(url)
         }
     }

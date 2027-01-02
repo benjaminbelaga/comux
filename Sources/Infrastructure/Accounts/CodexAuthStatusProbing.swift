@@ -5,7 +5,7 @@ import Domain
 /// a stub that returns canned `CodexAuthStatus`; production wraps
 /// `ProcessRPCTransport` with `CODEX_HOME` env injected.
 ///
-/// The wire schema for `account/read` lives outside Cortex (Codex's own app-
+/// The wire schema for `account/read` lives outside Comux (Codex's own app-
 /// server protocol). The probe is a thin adapter; if Codex adds/changes
 /// fields, only the probe and `CodexAuthStatus` change. Callers consume the
 /// typed `CodexAuthStatus` returned here.

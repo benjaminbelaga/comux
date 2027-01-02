@@ -69,37 +69,7 @@ public final class NotificationAlerter: QuotaAlerter, @unchecked Sendable {
         }
     }
 
-    // MARK: - Time-tariff transitions (bible §15 hour rule)
-
-    /// Alerts only on a real transition INTO the cheaper `discount` window, or
-    /// back out of it — the two moments Ben can act on. The first observation
-    /// (`previous == nil`) is recorded, never announced.
-    public func alertTimeState(providerId: String, previous: String?, current: RouterTimeState) async {
-        guard let previous, previous != current.state else { return }
-        guard current.state == "discount" || previous == "discount" else { return }
-
-        let providerName = providerDisplayName(for: providerId)
-        let title: String
-        let body: String
-        if current.state == "discount" {
-            title = "Off-peak · \(providerName)"
-            body = "Reduced rate \(String(format: "×%.2g", current.multiplier)) active — calls cost less now."
-        } else {
-            title = "Peak · \(providerName)"
-            var text = "Off-peak has ended."
-            if let slot = current.nextBetterSlot {
-                text += " Next better slot at \(slot.formatted(date: .omitted, time: .shortened))."
-            }
-            body = text
-        }
-
-        AppLog.notifications.notice("Time state \(previous) -> \(current.state) for \(providerId)")
-        do {
-            try await alertSender.send(title: title, body: body, categoryIdentifier: "TIME_STATE_ALERT")
-        } catch {
-            AppLog.notifications.error("Failed to send time-state alert: \(error.localizedDescription)")
-        }
-    }
+    // MARK: - Time-tariff transitions
 
     // MARK: - Helpers (internal for testability)
 
@@ -120,8 +90,6 @@ public final class NotificationAlerter: QuotaAlerter, @unchecked Sendable {
         case "copilot": return "GitHub Copilot"
         case "antigravity": return "Antigravity"
         case "zai": return "Z.ai"
-        case "bedrock": return "AWS Bedrock"
-        case "minimax": return "MiniMax"
         case "alibaba": return "Alibaba Token Plan"
         case "qwen": return "Alibaba Token Plan"
         case "opencode-go": return "OpenCode Go"

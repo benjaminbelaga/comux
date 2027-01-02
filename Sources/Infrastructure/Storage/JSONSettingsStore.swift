@@ -1,10 +1,11 @@
 import Foundation
+import Domain
 
 /// Thread-safe JSON file I/O primitive for settings storage.
 /// Supports dot-notation keys for nested access (e.g., "app.themeMode").
 /// Preserves unknown keys on write (OCP-compliant).
 ///
-/// File location: `~/.claudebar/settings.json` (default)
+/// File location: `~/Library/Application Support/app.comux.Comux/settings.json` (default)
 public final class JSONSettingsStore: @unchecked Sendable {
 
     /// Shared instance using the default file path
@@ -12,9 +13,12 @@ public final class JSONSettingsStore: @unchecked Sendable {
 
     public let fileURL: URL
     private let lock = NSLock()
+    private var tellSetAside: (@Sendable (URL) -> Void)?
+    /// Put aside before anyone listened.
+    private var untold: URL?
 
     /// Creates a store backed by a JSON file.
-    /// - Parameter fileURL: Path to settings file. Defaults to `~/.claudebar/settings.json`.
+    /// - Parameter fileURL: Path to settings file. Defaults to `~/Library/Application Support/app.comux.Comux/settings.json`.
     public init(fileURL: URL? = nil) {
         self.fileURL = fileURL ?? Self.defaultFileURL()
     }
@@ -31,18 +35,72 @@ public final class JSONSettingsStore: @unchecked Sendable {
     /// Writes a value for the given key path (dot-notation supported).
     /// Pass nil to remove the key. Creates the file and parent directories if needed.
     public func write(value: Any?, key: String) {
-        lock.lock()
-        defer { lock.unlock() }
+        let told = lock.withLock { () -> (() -> Void)? in
+            guard let aside = rewrite(value: value, key: key) else { return nil }
+            guard let tellSetAside else { untold = aside; return nil }
+            return { tellSetAside(aside) }
+        }
+        // Outside the lock: whoever listens may read the settings.
+        told?()
+    }
 
+    /// Calls `tell` once for each unreadable settings file, with the place where
+    /// it was put aside, on the thread that was writing.
+    public func whenSetAside(_ tell: @escaping @Sendable (URL) -> Void) {
+        let missed = lock.withLock { () -> URL? in
+            tellSetAside = tell
+            defer { untold = nil }
+            return untold
+        }
+        if let missed { tell(missed) }
+    }
+
+    /// Must be called while holding the lock. Returns where an unreadable file
+    /// was put aside.
+    private func rewrite(value: Any?, key: String) -> URL? {
+        var aside: URL?
         // Cross-process advisory lock (flock) around the whole read-modify-write,
         // so a concurrent CLI writer can't interleave and lose a key. The NSLock
         // above only serialises in-process; flock coordinates across processes.
         withExclusiveFileLock {
-            var dict = readFileUnsafe()
+            guard var dict = contentsToRewrite(aside: &aside) else { return }
             let parts = key.split(separator: ".").map(String.init)
             resolveWrite(dict: &dict, keyPath: parts, value: value)
             writeFile(dict)
         }
+        return aside
+    }
+
+    /// What a write starts from; nil when nothing may be written. Writing over a
+    /// file that cannot be read would lose every setting: it is put aside, and
+    /// the settings start again from their defaults.
+    private func contentsToRewrite(aside: inout URL?) -> [String: Any]? {
+        do {
+            let data = try Data(contentsOf: fileURL)
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { return json }
+        } catch CocoaError.fileReadNoSuchFile {
+            return [:]
+        } catch CocoaError.fileReadNoPermission {
+            // Out of reach, not lost: put aside like a broken one.
+        } catch {
+            // Too many open files, a failing disk: the settings may be intact.
+            AppLog.ui.error("Setting not saved, the settings file cannot be read now: \(error.localizedDescription)")
+            return nil
+        }
+        let clock = ISO8601DateFormatter()
+        clock.timeZone = .current
+        clock.formatOptions = [.withFullDate, .withTime]
+        let place = fileURL.deletingLastPathComponent()
+            .appendingPathComponent("settings-unreadable-\(clock.string(from: Date())).json")
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: place)
+        } catch {
+            AppLog.ui.error("Setting not saved, the unreadable settings file cannot be put aside: \(error.localizedDescription)")
+            return nil
+        }
+        AppLog.ui.error("Settings unreadable, put aside as \(place.lastPathComponent): back to the defaults")
+        aside = place
+        return [:]
     }
 
     /// Runs `body` while holding an exclusive advisory lock on the settings file.
@@ -77,9 +135,8 @@ public final class JSONSettingsStore: @unchecked Sendable {
     // MARK: - Default Path
 
     public static func defaultFileURL() -> URL {
-        if CortexRuntime.isTesting { return CortexRuntime.testDirectory.appendingPathComponent("settings.json") }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent(".claudebar/settings.json")
+        if ComuxRuntime.isTesting { return ComuxRuntime.testDirectory.appendingPathComponent("settings.json") }
+        return ComuxIdentity.dataDirectory().appendingPathComponent("settings.json")
     }
 
     // MARK: - File I/O

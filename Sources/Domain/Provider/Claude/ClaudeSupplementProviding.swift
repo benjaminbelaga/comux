@@ -1,9 +1,9 @@
 import Foundation
 
-/// Claude-only local features that remain outside the llm-router quota SSOT.
+/// Claude-only local features, beside the quota reading.
 ///
 /// The menu UI depends on this narrow capability instead of the concrete
-/// `ClaudeProvider`, allowing a router-backed quota implementation to coexist
+/// `ClaudeProvider`, allowing another quota implementation to coexist
 /// with local daily reports and guest-pass actions.
 @MainActor
 public protocol ClaudeSupplementProviding: AnyObject {

@@ -11,8 +11,6 @@ public enum ProfileReference: Sendable, Equatable {
     /// A `bl` config profile (`~/.bailian/config.json` top-level key) for
     /// Alibaba/Bailian. Not a directory — identified by its profile name.
     case bailianProfile(String)
-    /// An alias in the llm-router registry (router mode).
-    case routerAlias(String)
     /// No local profile yet (e.g. a detected-but-unconfirmed candidate).
     case none
 
@@ -20,7 +18,7 @@ public enum ProfileReference: Sendable, Equatable {
     public var localPath: String? {
         switch self {
         case let .claudeConfigDir(path), let .codexHome(path): return path
-        case .bailianProfile, .routerAlias, .none: return nil
+        case .bailianProfile, .none: return nil
         }
     }
 
@@ -29,14 +27,6 @@ public enum ProfileReference: Sendable, Equatable {
         if case let .bailianProfile(name) = self { return name }
         return nil
     }
-}
-
-/// Which subsystem owns an account's quota reading.
-public enum AccountSource: String, Sendable, Equatable, Codable {
-    /// Quota comes from the shared llm-router snapshot; the registry is authoritative.
-    case router
-    /// Quota comes from a Cortex-native probe against the account's own profile.
-    case native
 }
 
 /// Whether the user wants to see an account, has hidden it, or has explicitly
@@ -52,7 +42,6 @@ public enum AccountVisibility: String, Sendable, Equatable, Codable {
 public enum IdentityVerificationMethod: String, Sendable, Equatable, Codable {
     case claudeAuthStatus
     case codexAppServer
-    case routerRegistry
     /// `bl auth status --output json` — Alibaba/Bailian workspace principal.
     case alibabaConsole
 }
@@ -80,7 +69,7 @@ public struct VerifiedIdentity: Sendable, Equatable, Codable {
     }
 }
 
-/// The stable, source-agnostic description of one account Cortex tracks. It is
+/// The stable description of one account Comux tracks. It is
 /// distinct from `ProviderAccountConfig` (the JSON storage shape) and from the
 /// live quota/availability observations; the descriptor holds identity and
 /// preferences only, never a copied credential or a subscription token.
@@ -89,7 +78,6 @@ public struct AccountDescriptor: Sendable, Equatable, Identifiable {
     public let providerId: String
     public var label: String
     public var profile: ProfileReference
-    public var source: AccountSource
     public var visibility: AccountVisibility
     public var verifiedIdentity: VerifiedIdentity?
     public var sortOrder: Int
@@ -101,7 +89,6 @@ public struct AccountDescriptor: Sendable, Equatable, Identifiable {
         providerId: String,
         label: String,
         profile: ProfileReference,
-        source: AccountSource,
         visibility: AccountVisibility = .visible,
         verifiedIdentity: VerifiedIdentity? = nil,
         sortOrder: Int = 0
@@ -110,7 +97,6 @@ public struct AccountDescriptor: Sendable, Equatable, Identifiable {
         self.providerId = providerId
         self.label = label
         self.profile = profile
-        self.source = source
         self.visibility = visibility
         self.verifiedIdentity = verifiedIdentity
         self.sortOrder = sortOrder

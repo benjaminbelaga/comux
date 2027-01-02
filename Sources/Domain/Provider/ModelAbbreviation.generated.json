@@ -39,6 +39,5 @@
     "qwen3.8-27b-local": "∞Q27",
     "qwen3.8-max": "Q38m"
   },
-  "schema_version": 1,
-  "source_yaml": "repos/llm-router/config/providers.yaml"
+  "schema_version": 1
 }

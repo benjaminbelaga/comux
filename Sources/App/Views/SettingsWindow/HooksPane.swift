@@ -20,7 +20,7 @@ struct HooksPane: View {
     var body: some View {
         SettingsPane(
             title: "Hooks",
-            subtitle: "Let Claude Code push live session events into Cortex."
+            subtitle: "Let Claude Code push live session events into Comux."
         ) {
             SettingsCard {
                 SettingsRow(
@@ -79,7 +79,7 @@ struct HooksPane: View {
                         .fill(statusLineInstalled ? theme.statusHealthy : theme.textTertiary)
                         .frame(width: 6, height: 6)
 
-                    Text(statusLineInstalled ? "Shim installed in ~/.claudebar/bin/cortex-statusline.sh" : "Status-line shim not installed")
+                    Text(statusLineInstalled ? "Shim installed in ~/.comux/bin/comux-app-statusline.sh" : "Status-line shim not installed")
                         .font(.system(size: 11, weight: .medium, design: theme.fontDesign))
                         .foregroundStyle(theme.textSecondary)
                 }

@@ -3,7 +3,7 @@ import Testing
 @testable import Domain
 @testable import Infrastructure
 
-/// D2 tranche — the `cortex-statusline.sh` installer. Pinned regressions:
+/// D2 tranche — the `comux-app-statusline.sh` installer. Pinned regressions:
 /// - idempotence (a second install is a no-op when state matches);
 /// - byte-for-byte restore on uninstall (the sentinel carries the user's
 ///   pre-shim command);
@@ -17,12 +17,12 @@ import Testing
 struct ClaudeStatusLineInstallerTests {
 
     private func makePaths(suffix: String = UUID().uuidString) -> ClaudeStatusLineInstaller.Paths {
-        let root = "/tmp/claudebar-test-\(suffix)"
+        let root = "/tmp/comux-test-\(suffix)"
         return ClaudeStatusLineInstaller.Paths(
             settingsPath: "\(root)/.claude/settings.json",
-            binDirectory: "\(root)/.claudebar/bin",
-            shimPath: "\(root)/.claudebar/bin/cortex-statusline.sh",
-            sentinelPath: "\(root)/.claudebar/statusline-original.json"
+            binDirectory: "\(root)/Library/Application Support/app.comux.Comux/bin",
+            shimPath: "\(root)/Library/Application Support/app.comux.Comux/bin/comux-app-statusline.sh",
+            sentinelPath: "\(root)/Library/Application Support/app.comux.Comux/statusline-original.json"
         )
     }
 
@@ -65,7 +65,7 @@ struct ClaudeStatusLineInstallerTests {
 
         let settings = readSettings(paths)
         let command = (settings["statusLine"] as? [String: Any])?["command"] as? String
-        #expect(command == paths.shimPath)
+        #expect(command == ClaudeStatusLineInstaller.shellQuoted(paths.shimPath))
         #expect(command?.contains(ClaudeStatusLineInstaller.shimMarker) == true)
 
         #expect(FileManager.default.fileExists(atPath: paths.shimPath))
@@ -91,7 +91,7 @@ struct ClaudeStatusLineInstallerTests {
 
         let settings = readSettings(paths)
         let statusLine = settings["statusLine"] as? [String: Any]
-        #expect(statusLine?["command"] as? String == paths.shimPath)
+        #expect(statusLine?["command"] as? String == ClaudeStatusLineInstaller.shellQuoted(paths.shimPath))
     }
 
     @Test("a second install() is a no-op when the sentinel already matches")
@@ -226,7 +226,7 @@ struct ClaudeStatusLineInstallerTests {
         #expect(shimContents.contains("ORIGINAL"),
                 "the shim must read the sentinel and forward to the saved original command")
         #expect(shimContents.contains("statusline?configDir="),
-                "the shim must POST to the Cortex observer with a configDir query param")
+                "the shim must POST to the Comux observer with a configDir query param")
         #expect(shimContents.contains("CLAUDE_CONFIG_DIR"),
                 "the shim must attribute the payload to the session's own config dir (multi-profile setups)")
 

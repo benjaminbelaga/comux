@@ -10,8 +10,8 @@ import Infrastructure
 public final class PersistentTouchBarDriver: NSObject, NSTouchBarDelegate {
     public static let shared = PersistentTouchBarDriver()
 
-    private let sceneId = NSTouchBarItem.Identifier("fr.yoyaku.cortex.touchbar.scene")
-    private let emptyId = NSTouchBarItem.Identifier("fr.yoyaku.cortex.touchbar.empty")
+    private let sceneId = NSTouchBarItem.Identifier("app.comux.Comux.touchbar.scene")
+    private let emptyId = NSTouchBarItem.Identifier("app.comux.Comux.touchbar.empty")
 
     private var touchBar: NSTouchBar?
     private var quotaView: TouchBarQuotaView?

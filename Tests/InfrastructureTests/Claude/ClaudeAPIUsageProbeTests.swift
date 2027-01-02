@@ -1510,4 +1510,25 @@ struct ClaudeAPIUsageProbeSetupTokenTests {
 
         #expect(await probe.isAvailable() == true)
     }
+
+    @Test
+    func `an unreadable keychain is not reported as missing credentials`() async throws {
+        let tempDir = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let tool = tempDir.appendingPathComponent("security")
+        try "#!/bin/sh\nexit 51\n".write(to: tool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+
+        let loader = ClaudeCredentialLoader(
+            homeDirectory: tempDir.path, environment: [:], keychainTool: tool.path, keychainTimeout: 2
+        )
+        let probe = ClaudeAPIUsageProbe(credentialLoader: loader)
+
+        // Availability stays open so probe() runs and reports the unread
+        // Keychain instead of hiding it as « no credentials ».
+        #expect(await probe.isAvailable() == true)
+        await #expect(throws: ProbeError.self) {
+            _ = try await probe.probe()
+        }
+    }
 }

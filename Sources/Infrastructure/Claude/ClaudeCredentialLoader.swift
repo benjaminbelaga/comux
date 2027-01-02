@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import Domain
 
 /// OAuth credentials loaded from Claude credential storage.
@@ -55,6 +56,8 @@ public struct ClaudeCredentialLoader: Sendable {
     private let keychainService: String
     private let useKeychain: Bool
     private let environment: [String: String]
+    private let keychainTool: String
+    private let keychainTimeout: TimeInterval
 
     /// Refresh buffer: 5 minutes before expiration
     private static let refreshBufferMs: Double = 5 * 60 * 1000
@@ -89,7 +92,7 @@ public struct ClaudeCredentialLoader: Sendable {
     /// Decodes a password read back from `security find-generic-password -w`,
     /// undoing the macOS 26 hex encoding when present.
     ///
-    /// A payload written by an older Cortex build comes back hex-encoded;
+    /// A payload written by an older Comux build comes back hex-encoded;
     /// this keeps those users working instead of stranding them until their
     /// next `claude` login. Valid JSON always starts with `{`, which is not a
     /// hex digit, so an all-hex payload is unambiguously the encoded form.
@@ -121,7 +124,9 @@ public struct ClaudeCredentialLoader: Sendable {
         configDirectory: String? = nil,
         keychainService: String = "Claude Code-credentials",
         useKeychain: Bool = true,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        keychainTool: String = "/usr/bin/security",
+        keychainTimeout: TimeInterval = 30
     ) {
         self.homeDirectory = homeDirectory
         self.configDirectory = configDirectory
@@ -130,6 +135,8 @@ public struct ClaudeCredentialLoader: Sendable {
             : keychainService
         self.useKeychain = useKeychain
         self.environment = environment
+        self.keychainTool = keychainTool
+        self.keychainTimeout = keychainTimeout
     }
 
     /// The directory that holds the Claude config for this loader.
@@ -159,14 +166,25 @@ public struct ClaudeCredentialLoader: Sendable {
     /// This ensures quota monitoring uses full-scope credentials when available,
     /// while still falling back to the env var token if nothing else exists.
     public func loadCredentials() -> ClaudeCredentialResult? {
+        try? readCredentials()
+    }
+
+    /// The same look, which throws when the Keychain could not be read: that is
+    /// not the same as holding no credentials.
+    public func readCredentials() throws -> ClaudeCredentialResult? {
         // Try file first (full-scope OAuth from `claude login`)
         if let fileResult = loadFromFile() {
             return fileResult
         }
 
         // Keychain (if enabled)
-        if useKeychain, let keychainResult = loadFromKeychain() {
-            return keychainResult
+        var unread: Error?
+        if useKeychain {
+            do {
+                if let keychainResult = try loadFromKeychain() { return keychainResult }
+            } catch {
+                unread = error
+            }
         }
 
         // Fallback to environment variable (setup-token, inference-only scope)
@@ -175,6 +193,7 @@ public struct ClaudeCredentialLoader: Sendable {
             return envResult
         }
 
+        if let unread { throw unread }
         return nil
     }
 
@@ -289,9 +308,11 @@ public struct ClaudeCredentialLoader: Sendable {
 
     // MARK: - Private: Keychain Operations
 
-    private func loadFromKeychain() -> ClaudeCredentialResult? {
+    /// `nil` when the Keychain holds no usable item, a throw when it was not read.
+    private func loadFromKeychain() throws -> ClaudeCredentialResult? {
+        let unread = ProbeError.executionFailed("Keychain unreadable: the Claude login was not read.")
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.executableURL = URL(fileURLWithPath: keychainTool)
         process.arguments = ["find-generic-password", "-s", keychainService, "-w"]
 
         let pipe = Pipe()
@@ -301,6 +322,12 @@ public struct ClaudeCredentialLoader: Sendable {
 
         do {
             try process.run()
+            // A Keychain waiting on a prompt must not hold its reader for ever.
+            let deadline = DispatchWorkItem {
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + keychainTimeout, execute: deadline)
+            defer { deadline.cancel() }
             // Drain before waiting: `waitUntilExit()` first would deadlock if the
             // child ever filled the pipe buffer, since nothing is reading it.
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -319,7 +346,9 @@ public struct ClaudeCredentialLoader: Sendable {
                     "Keychain read of '\(keychainService)' failed: security exited \(process.terminationStatus)"
                     + (stderr.isEmpty ? "" : " — \(stderr)")
                 )
-                return nil
+                // 44 is `security` saying the item does not exist.
+                if process.terminationReason == .exit, process.terminationStatus == 44 { return nil }
+                throw unread
             }
 
             guard let jsonString = String(data: data, encoding: .utf8)?
@@ -351,9 +380,11 @@ public struct ClaudeCredentialLoader: Sendable {
             )
 
             return ClaudeCredentialResult(oauth: oauth, source: .keychain, fullData: json)
+        } catch let error as ProbeError {
+            throw error
         } catch {
             AppLog.credentials.error("Failed to load Claude credentials from Keychain via security CLI: \(error.localizedDescription)")
-            return nil
+            throw unread
         }
     }
 

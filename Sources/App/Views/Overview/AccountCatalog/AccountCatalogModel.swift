@@ -4,10 +4,10 @@ import Observation
 import Domain
 import Infrastructure
 
-/// Façade behind the `+` catalogue (D tranche): detected profiles, new-account
-/// enrolment through the verified `AccountEnrolmentService` state machine, and
-/// reconnect for existing rows. The view never launches a terminal directly
-/// and never treats "terminal opened" as success — every outcome is a typed
+/// Facade behind the `+` catalogue: detected profiles, new-account enrolment
+/// through the verified `AccountEnrolmentService` state machine, and reconnect
+/// for existing rows. The view never launches a terminal directly and never
+/// treats "terminal opened" as success: every outcome is a typed
 /// `EnrolmentState`.
 @Observable
 @MainActor
@@ -32,7 +32,7 @@ final class AccountCatalogModel {
     private let activateIntegration: @MainActor (String) -> Void
 
     /// Called when removing an account leaves the provider with no stored
-    /// account at all: the provider itself is then removed from Cortex (no
+    /// account at all: the provider itself is then removed from Comux (no
     /// synthetic `defaultConfig` row may survive, and no forced re-enable may
     /// resurrect it). Injected by the app; a no-op under test.
     private let providerRemoved: @MainActor (String) -> Void
@@ -106,13 +106,11 @@ final class AccountCatalogModel {
         let descriptor = AccountDescriptor(
             providerId: proposal.providerId,
             label: label(forPath: proposal.canonicalPath),
-            profile: proposal.profile,
-            source: .native
+            profile: proposal.profile
         )
         start(EnrolmentIntent(
             descriptor: descriptor,
-            expectedIdentityEmail: proposal.email,
-            targetSource: .native
+            expectedIdentityEmail: proposal.email
         ))
     }
 
@@ -137,112 +135,14 @@ final class AccountCatalogModel {
                 descriptor: AccountDescriptor(
                     providerId: providerId,
                     label: trimmed,
-                    profile: profile,
-                    source: .native
+                    profile: profile
                 ),
-                expectedIdentityEmail: expectedEmail?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
-                targetSource: .native
+                expectedIdentityEmail: expectedEmail?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ))
         case .failure(let error):
             proposalError = Self.proposalMessage(error)
         }
     }
-
-    /// Reconnect for an existing dashboard row (router alias seat). Returns
-    /// the live stream so the row can surface the typed outcome in place.
-    func reconnect(providerId: String, alias: String) -> AsyncStream<EnrolmentState> {
-        guard let config = Self.matchAccount(
-            alias: alias,
-            providerId: providerId,
-            accounts: settingsRepository.accounts(forProvider: providerId)
-        ) else {
-            return AsyncStream { continuation in
-                continuation.yield(.failed(AccountDescriptor(providerId: providerId, label: alias,
-                    profile: .none, source: .native), error: .underlying("Local profile not found. Add this account from the catalog.")))
-                continuation.finish()
-            }
-        }
-        let descriptor = config.descriptor(providerId: providerId)
-        if ["claude", "codex"].contains(providerId), let routerAlias = config.probeConfig["routerAlias"] {
-            return routerSeatReconnect(providerId: providerId, config: config,
-                routerAlias: routerAlias, descriptor: descriptor)
-        }
-        return enrolmentService.reconnect(account: descriptor)
-    }
-
-    /// The dashboard row carries the ROUTER account id (`claude-tech`) while
-    /// settings hold `accountId "tech"` + `routerAlias "TECH"` — the old
-    /// exact-string match dead-ended on that mismatch and the row showed only
-    /// "Erreur inattendue" (defect observed 2026-09-22). Match on the
-    /// de-prefixed, case-folded forms.
-    static func matchAccount(alias: String, providerId: String, accounts: [ProviderAccountConfig]) -> ProviderAccountConfig? {
-        let needle = normalizeAlias(alias, providerId: providerId)
-        guard !needle.isEmpty else { return nil }
-        return accounts.first { config in
-            [config.accountId, config.probeConfig["routerAlias"] ?? "", config.label]
-                .contains { normalizeAlias($0, providerId: providerId) == needle }
-        }
-    }
-
-    private static func normalizeAlias(_ raw: String, providerId: String) -> String {
-        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        for prefix in ["\(providerId.lowercased())-", "\(providerId.lowercased())_"] where value.hasPrefix(prefix) {
-            value.removeFirst(prefix.count)
-        }
-        return value
-    }
-
-    /// A router seat (claude-swap / llm-router) is repaired by the FULL guided
-    /// sequence — login in the account's declared auth home, then `cswap add`
-    /// and the registrar — not by a bare CLI login that leaves the seat dead
-    /// (R14, design doc §"Gestes Ben restants": `cswap add` clears
-    /// `relogin_required`). The stream polls the live refresh until the seat
-    /// answers again, and reports a timeout instead of claiming success from a
-    /// launched terminal.
-    private func routerSeatReconnect(
-        providerId: String,
-        config: ProviderAccountConfig,
-        routerAlias: String,
-        descriptor: AccountDescriptor
-    ) -> AsyncStream<EnrolmentState> {
-        AsyncStream { continuation in
-            Task { @MainActor in
-                continuation.yield(.authRequired(descriptor, reason: .explicitReconnect))
-                continuation.yield(.loginInProgress(descriptor, stage: .launching))
-                let provider: AccountConnectRunner.Provider = providerId == "codex" ? .codex : .claude
-                let profile = config.probeConfig["claudeConfigDir"] ?? config.probeConfig["codexHome"]
-                let launch = await AccountConnectRunner.connect(
-                    provider: provider,
-                    alias: routerAlias,
-                    identity: config.email,
-                    profileOverride: profile
-                )
-                guard launch.succeeded else {
-                    continuation.yield(.failed(descriptor, error: .underlying(launch.message)))
-                    continuation.finish()
-                    return
-                }
-                continuation.yield(.loginInProgress(descriptor, stage: .waitingForUser))
-                let deadline = Date().addingTimeInterval(Self.routerSeatPollTimeout)
-                while Date() < deadline, !Task.isCancelled {
-                    do {
-                        if let observedAt = try await accountChanged(providerId, config.accountId) {
-                            continuation.yield(.quotaReceived(descriptor, observedAt: observedAt))
-                            continuation.finish()
-                            return
-                        }
-                    } catch {
-                        // A refresh failure is not the reconnect verdict — keep polling.
-                    }
-                    try? await Task.sleep(for: .seconds(5))
-                }
-                continuation.yield(.failed(descriptor, error: .timeout(afterSeconds: Self.routerSeatPollTimeout)))
-                continuation.finish()
-            }
-        }
-    }
-
-    private static let routerSeatPollTimeout: TimeInterval = 120
 
     /// Whether a row's account exposes a copyable API key. Metadata-only: the
     /// value itself is read only inside `apiKey(...)`, on the operator's click —
@@ -268,7 +168,7 @@ final class AccountCatalogModel {
     }
 
     /// Validate the key before storing it. The JSON settings receive only a reference
-    /// (pool slot for OpenCode Go / Ollama / Command Code, Keychain item otherwise).
+    /// (a Keychain item).
     func addAPIAccount(providerId: String, label: String, apiKey: String) async {
         guard !isValidatingKey, ProviderCatalog.apiKeyAccountIDs.contains(providerId) else { return }
         let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -277,7 +177,7 @@ final class AccountCatalogModel {
             proposalError = "Enter a label and a complete API key."
             return
         }
-        // Same key twice = same subscription twice, never extra credit (bible R40).
+        // Same key twice = same subscription twice, never extra credit.
         // Compared in-process against every existing account, imported slots included.
         if let existing = settingsRepository.accounts(forProvider: providerId).first(where: {
             APIAccountCredentials.key(providerId: providerId, config: $0, credentials: credentials,
@@ -290,7 +190,7 @@ final class AccountCatalogModel {
         proposalError = nil
         addedAccountLabel = nil
         defer { isValidatingKey = false }
-        let descriptor = AccountDescriptor(providerId: providerId, label: label, profile: .none, source: .native)
+        let descriptor = AccountDescriptor(providerId: providerId, label: label, profile: .none)
         do {
             let reading = try await probeAPIKey(providerId, key)
             try Task.checkCancellation()
@@ -302,33 +202,13 @@ final class AccountCatalogModel {
                 proposalError = "This account is already followed (“\(twin.label)”)."
                 return
             }
-            // OpenCode Go, Ollama Cloud and Command Code keys join the shared
-            // failover pools so the CLIs rotate onto them too; Cortex then reads
-            // the slot (no Keychain prompt). Other providers keep a Keychain reference.
+            // The key stays in the Keychain; settings keep a reference only.
             let reference = "account.\(providerId).\(descriptor.uuid.uuidString)"
-            let preserving: [String: String]
-            if providerId == "commandcode" {
-                // Command Code keys join the CLI failover pool (auth-pool.json).
-                let slot = try CommandCodeFailoverPool(loader: CommandCodeCredentialLoader(
-                    homeDirectory: homeDirectory, environment: [:])).enroll(label: label, key: key)
-                preserving = ["externalSlot": slot]
-            } else if providerId == "opencode-go" || providerId == "ollama" {
-                // Scoped to the model's home so tests never touch the real pool.
-                // Ollama keys feed the opencode `ollama-cloud` rotation (tier-2
-                // fallback target) and never need a Keychain prompt.
-                let loader = providerId == "ollama"
-                    ? OpenCodeCredentialLoader.ollamaCloud(homeDirectory: homeDirectory)
-                    : OpenCodeCredentialLoader(homeDirectory: homeDirectory)
-                let pool = OpenCodeFailoverPool(loader: loader)
-                let slot = try pool.enroll(label: label, key: key)
-                preserving = ["externalSlot": slot]
-            } else {
-                credentials.save(key, forKey: reference)
-                guard credentials.get(forKey: reference) == key else {
-                    throw ProbeError.executionFailed("Could not save the key in the Keychain.")
-                }
-                preserving = ["credentialKey": reference]
+            credentials.save(key, forKey: reference)
+            guard credentials.get(forKey: reference) == key else {
+                throw ProbeError.executionFailed("Could not save the key in the Keychain.")
             }
+            let preserving = ["credentialKey": reference]
             let config = ProviderAccountConfig.from(descriptor: descriptor,
                 accountId: descriptor.uuid.uuidString, email: reading.accountEmail,
                 preserving: preserving)
@@ -384,8 +264,7 @@ final class AccountCatalogModel {
 
     func removeAccount(providerId: String, accountId: String) async {
         guard let account = settingsRepository.accounts(forProvider: providerId).first(where: { $0.accountId == accountId }) else {
-            // No stored account (router-backed rows keep their accounts in the
-            // router roster): removing the row means removing the provider.
+            // No stored account : removing the row means removing the provider.
             providerRemoved(providerId)
             return
         }
@@ -397,7 +276,7 @@ final class AccountCatalogModel {
         guard let next = remaining.first?.accountId else {
             // Last stored account gone: remove the provider itself. Calling
             // `accountChanged` here used to force `setEnabled(true)` and
-            // re-instantiate the row, so "Remove from Cortex" never stuck.
+            // re-instantiate the row, so "Remove from Comux" never stuck.
             providerRemoved(providerId)
             return
         }
@@ -405,38 +284,18 @@ final class AccountCatalogModel {
         catch { proposalError = error.localizedDescription }
     }
 
-    func setSource(providerId: String, mode: QuotaSourceMode) async {
-        var configs = settingsRepository.accounts(forProvider: providerId)
-        if configs.isEmpty {
-            var profile: [String: String] = [:]
-            if providerId == "claude" { profile["claudeConfigDir"] = (homeDirectory as NSString).appendingPathComponent(".claude") }
-            if providerId == "codex" { profile["codexHome"] = (homeDirectory as NSString).appendingPathComponent(".codex") }
-            configs = [.init(accountId: "default", label: "Default", probeConfig: profile)]
-        }
-        for config in configs {
-            var pc = config.probeConfig
-            pc["providers.\(providerId).sourceMode"] = mode.rawValue
-            pc["source"] = mode == .autonomous ? "native" : "router"
-            settingsRepository.addAccount(.init(accountId: config.accountId, label: config.label,
-                email: config.email, organization: config.organization, probeConfig: pc), forProvider: providerId)
-        }
-        do { _ = try await accountChanged(providerId, configs[0].accountId) }
-        catch { proposalError = error.localizedDescription }
-    }
-
     func configureQwen(profile: String, site: String, region: String) async {
         let account = settingsRepository.accounts(forProvider: "qwen").first
         settingsRepository.addAccount(.init(accountId: account?.accountId ?? "default", label: "Token Plan",
-            probeConfig: ["bailianProfile": profile, "consoleSite": site, "consoleRegion": region,
-                "providers.qwen.sourceMode": "autonomous", "source": "native"]), forProvider: "qwen")
+            probeConfig: ["bailianProfile": profile, "consoleSite": site, "consoleRegion": region]), forProvider: "qwen")
         do { _ = try await accountChanged("qwen", account?.accountId ?? "default") }
         catch { proposalError = error.localizedDescription }
     }
 
     /// Save the console settings AND run the verified Alibaba login flow
     /// (`bl auth login --console` → poll `bl auth status` → identity read-back
-    /// → refresh). This is the in-app "Connecter" path for Alibaba — it is the
-    /// only way a person using Cortex authenticates the console without
+    /// → refresh). This is the in-app "Connect" path for Alibaba — it is the
+    /// only way a person using Comux authenticates the console without
     /// copy-pasting a cookie. Reuses the persisted descriptor's stable UUID so
     /// repeated connects observe one state slot.
     func connectAlibaba(profile: String, site: String, region: String) async {
@@ -445,12 +304,11 @@ final class AccountCatalogModel {
             .first { $0.profile == .bailianProfile(profile) }
         let descriptor = existing ?? AccountDescriptor(
             providerId: "qwen", label: "Token Plan",
-            profile: .bailianProfile(profile), source: .native
+            profile: .bailianProfile(profile)
         )
         start(EnrolmentIntent(
             descriptor: descriptor,
-            expectedIdentityEmail: existing?.verifiedIdentity?.email,
-            targetSource: .native
+            expectedIdentityEmail: existing?.verifiedIdentity?.email
         ))
     }
 
@@ -481,11 +339,9 @@ final class AccountCatalogModel {
         ProviderCatalog.all.filter { $0.category == .integration }
     }
 
-    /// Un module est « actif » quand son suivi est activé. Le défaut vient du
-    /// descripteur : une connexion suivie d'office est active sans clé stockée,
-    /// une connexion optionnelle attend une activation explicite.
+    /// A module is active when it is followed.
     func isActiveIntegration(_ providerId: String) -> Bool {
-        let descriptorDefault = ProviderCatalog.descriptor(forId: providerId)?.defaultEnabled ?? false
+        let descriptorDefault = ProviderCatalog.descriptor(forId: providerId) != nil
         return settingsRepository.isEnabled(forProvider: providerId, defaultValue: descriptorDefault)
     }
 

@@ -8,13 +8,12 @@ struct CodexAccountAdapterTests {
 
     private static func fixtureDescriptor(
         email: String? = nil,
-        codexHome: String = "/tmp/claudebar-test/.codex"
+        codexHome: String = "/tmp/comux-test/.codex"
     ) -> AccountDescriptor {
         AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")!,
             providerId: "codex", label: "Personal",
             profile: .codexHome(codexHome),
-            source: .native,
             verifiedIdentity: email.map {
                 VerifiedIdentity(
                     email: $0, orgId: nil, orgName: nil,
@@ -70,7 +69,7 @@ struct CodexAccountAdapterTests {
     func enrolSucceedsSlowPath() async {
         let probe = StubProbe(responses: [
             nil,
-            CodexAuthStatus(loggedIn: true, email: "personal@y.fr", planType: "plus"),
+            CodexAuthStatus(loggedIn: true, email: "personal@example.com", planType: "plus"),
         ])
         let launcher = StubLauncher()
         let adapter = CodexAccountAdapter(
@@ -81,8 +80,7 @@ struct CodexAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "personal@y.fr",
-            targetSource: .native
+            expectedIdentityEmail: "personal@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         #expect(states.count >= 5)
@@ -93,7 +91,7 @@ struct CodexAccountAdapterTests {
         }
         let lastTwo = Array(states.suffix(2))
         if case let .identityConfirmed(_, identity) = lastTwo.first {
-            #expect(identity.email == "personal@y.fr")
+            #expect(identity.email == "personal@example.com")
             #expect(identity.method == .codexAppServer)
         } else {
             Issue.record("expected identityConfirmed near end, got \(String(describing: lastTwo.first))")
@@ -106,7 +104,7 @@ struct CodexAccountAdapterTests {
     @Test("Already-authed — fast pre-check path skips terminal")
     func enrolFastPath() async {
         let probe = StubProbe(responses: [
-            CodexAuthStatus(loggedIn: true, email: "pre@y.fr", planType: "pro"),
+            CodexAuthStatus(loggedIn: true, email: "pre@example.com", planType: "pro"),
         ])
         let launcher = StubLauncher()
         let adapter = CodexAccountAdapter(
@@ -117,8 +115,7 @@ struct CodexAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "pre@y.fr",
-            targetSource: .native
+            expectedIdentityEmail: "pre@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         #expect(await launcher.loginCallsNow() == 0)
@@ -145,8 +142,7 @@ struct CodexAccountAdapterTests {
         )
         let intent = EnrolmentIntent(
             descriptor: Self.fixtureDescriptor(),
-            expectedIdentityEmail: "personal@y.fr",
-            targetSource: .native
+            expectedIdentityEmail: "personal@example.com"
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard let last = states.last, case let .failed(_, error) = last else {
@@ -154,7 +150,7 @@ struct CodexAccountAdapterTests {
             return
         }
         if case let .identityMismatch(expected, actual) = error {
-            #expect(expected == "personal@y.fr")
+            #expect(expected == "personal@example.com")
             #expect(actual == "stranger@example.com")
         } else {
             Issue.record("expected identityMismatch, got \(error)")
@@ -173,15 +169,14 @@ struct CodexAccountAdapterTests {
             pollTimeout: 0.5
         )
         let intent = EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(),
-            targetSource: .native
+            descriptor: Self.fixtureDescriptor()
         )
         let states = await Self.drain(adapter.enrol(intent: intent))
         guard case let .failed(_, error) = states.last else {
             Issue.record("expected failed"); return
         }
         if case let .profileCollision(path) = error {
-            #expect(path == "/tmp/claudebar-test/.codex")
+            #expect(path == "/tmp/comux-test/.codex")
         } else {
             Issue.record("expected profileCollision, got \(error)")
         }
@@ -204,11 +199,10 @@ struct CodexAccountAdapterTests {
         let descriptor = AccountDescriptor(
             uuid: UUID(uuidString: "00000000-0000-0000-0000-0000000000C2")!,
             providerId: "codex", label: "x",
-            profile: .none,
-            source: .native
+            profile: .none
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
-            descriptor: descriptor, targetSource: .native
+            descriptor: descriptor
         )))
         guard case let .failed(_, error) = states.last else {
             Issue.record("expected failed"); return
@@ -231,8 +225,7 @@ struct CodexAccountAdapterTests {
             pollTimeout: 0.02
         )
         let states = await Self.drain(adapter.enrol(intent: EnrolmentIntent(
-            descriptor: Self.fixtureDescriptor(),
-            targetSource: .native
+            descriptor: Self.fixtureDescriptor()
         )))
         guard case let .failed(_, error) = states.last else {
             Issue.record("expected failed"); return
@@ -249,7 +242,7 @@ struct CodexAccountAdapterTests {
     @Test("Reconnect explicit — reconnect shell called with explicitReconnect")
     func reconnectRunsReconnect() async {
         let probe = StubProbe(responses: [
-            CodexAuthStatus(loggedIn: true, email: "personal@y.fr"),
+            CodexAuthStatus(loggedIn: true, email: "personal@example.com"),
         ])
         let launcher = StubLauncher()
         let adapter = CodexAccountAdapter(
@@ -258,7 +251,7 @@ struct CodexAccountAdapterTests {
             pollInterval: .milliseconds(1),
             pollTimeout: 0.5
         )
-        let account = Self.fixtureDescriptor(email: "personal@y.fr")
+        let account = Self.fixtureDescriptor(email: "personal@example.com")
         let states = await Self.drain(adapter.reconnect(account: account))
         #expect(await launcher.reconnectCallsNow() == 1)
         let hasExplicit = states.contains { state in
@@ -276,7 +269,7 @@ struct CodexAccountAdapterTests {
     func verifyIdentityCodex() async throws {
         struct Probe: CodexAuthStatusProbing {
             func authStatus(codexHome: String) async -> CodexAuthStatus? {
-                CodexAuthStatus(loggedIn: true, email: "p@y.fr", planType: "pro", accountId: "acct_1")
+                CodexAuthStatus(loggedIn: true, email: "p@example.com", planType: "pro", accountId: "acct_1")
             }
         }
         let adapter = CodexAccountAdapter(
@@ -284,7 +277,7 @@ struct CodexAccountAdapterTests {
             terminalLauncher: StubLauncher()
         )
         let v = try await adapter.verifyIdentity(profile: .codexHome("/tmp/x"))
-        #expect(v?.email == "p@y.fr")
+        #expect(v?.email == "p@example.com")
         #expect(v?.method == .codexAppServer)
     }
 
@@ -297,7 +290,7 @@ struct CodexAccountAdapterTests {
             authStatusProbe: Probe(),
             terminalLauncher: StubLauncher()
         )
-        let v = try await adapter.verifyIdentity(profile: .routerAlias("WORK"))
+        let v = try await adapter.verifyIdentity(profile: .bailianProfile("WORK"))
         #expect(v == nil)
     }
 }
