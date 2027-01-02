@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Comux: see what’s left on every AI coding account</title>
-<meta name="description" content="Free, open-source macOS menu bar app showing the quota left on your AI coding plans, account by account, and when it resets.">
+<title>Comux: Claude, Codex and Gemini quotas in your Mac menu bar</title>
+<meta name="description" content="Free, open-source macOS menu bar app. See the 5-hour and weekly limits left on Claude Code, Codex, Gemini, Copilot and 13 more, for each account, and when they reset.">
 <link rel="canonical" href="https://comux.app/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#11191B" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#F1F4F2" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://comux.app/">
-<meta property="og:title" content="Comux: see what’s left on every AI coding account">
-<meta property="og:description" content="Free, open-source macOS menu bar app showing the quota left on your AI coding plans, account by account, and when it resets.">
+<meta property="og:site_name" content="Comux">
+<meta property="og:title" content="Comux: Claude, Codex and Gemini quotas in your Mac menu bar">
+<meta property="og:description" content="Free, open-source macOS menu bar app. See the 5-hour and weekly limits left on Claude Code, Codex, Gemini, Copilot and 13 more, for each account, and when they reset.">
 <meta property="og:image" content="https://comux.app/assets/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Comux: see what’s left on every account, beside the app’s menu with example accounts.">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "Comux", "alternateName": "comux.app", "url": "https://comux.app/"}, {"@type": "SoftwareApplication", "name": "Comux", "url": "https://comux.app/", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS 15 or later", "description": "Comux is a free macOS menu bar app that shows the quota left on Claude Code, Codex, Gemini and your other AI coding plans, for each account, and when it resets.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "downloadUrl": "https://github.com/benjaminbelaga/comux/releases/latest/download/Comux.dmg", "softwareVersion": "1.0.0", "license": "https://github.com/benjaminbelaga/comux/blob/main/LICENSE", "sameAs": "https://github.com/benjaminbelaga/comux", "author": {"@type": "Person", "name": "Benjamin Belaga"}}]}</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon-192.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
@@ -39,7 +41,7 @@
 <div class="intro">
 <p class="eyebrow">Free and open source · macOS menu bar</p>
 <h1>See what’s left. <span>On every account.</span></h1>
-<p class="sub">Comux shows the quota left on your AI coding plans, for each account, and when it resets.</p>
+<p class="sub">Comux is a free macOS menu bar app that shows the quota left on Claude Code, Codex, Gemini and your other AI coding plans, for each account, and when it resets.</p>
 <div class="brew"><code><span aria-hidden="true">$ </span><span id="cmd-top">brew install <wbr>benjaminbelaga/tap/comux</span></code><button type="button" class="copy" data-copy="cmd-top" hidden>Copy</button></div>
 <div class="actions"><a class="btn" href="https://github.com/benjaminbelaga/comux/releases/latest/download/Comux.dmg">Download the .dmg</a><a class="btn ghost" href="https://github.com/benjaminbelaga/comux">View the source</a></div>
 <p class="fine">macOS 15 or later · No Comux account · MIT licence</p>
@@ -140,6 +142,18 @@
 <p>Keys you add go into the macOS Keychain. This page has no tracking.</p></div>
 <p class="links"><a href="https://github.com/benjaminbelaga/comux">Source</a><a href="https://github.com/benjaminbelaga/comux/blob/main/LICENSE">MIT licence</a><a href="https://github.com/benjaminbelaga/comux/blob/main/THIRD-PARTY-NOTICES.md">Third-party notices</a><a href="https://github.com/benjaminbelaga/comux/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/benjaminbelaga/comux/blob/main/SECURITY.md">Security</a><a href="https://github.com/benjaminbelaga/comux/issues">Report a bug</a></p>
 <p class="thanks">Comux started from <a href="https://github.com/tddworks/ClaudeBar">ClaudeBar</a> by TDDWorks and its contributors. Thank you.</p>
+</div></section>
+
+<section id="questions" aria-labelledby="questions-h"><div class="wrap">
+<div class="head rv"><h2 id="questions-h">Questions</h2></div>
+<dl class="qa">
+<div class="rv"><dt>Can I see my Claude Code and Codex usage in the Mac menu bar?</dt><dd>Yes. Click the Comux icon: every account shows the 5-hour and weekly limits it has left, and the time until they reset. Gemini, Copilot and 13 more plans sit in the same panel.</dd></div>
+<div class="rv alt"><dt>Which Claude or Codex account should I use first?</dt><dd>Usually the one whose week resets soonest, because what is left at the reset is lost. Comux says which one, and passes over an account that is nearly out. It advises; it does not switch your login.</dd></div>
+<div class="rv"><dt>Can I follow several Claude Code or Codex accounts at once?</dt><dd>Yes. Add each login in Settings, under Providers. Each one gets its own line, with its own usage, limits and reset time.</dd></div>
+<div class="rv alt"><dt>When does my weekly limit reset?</dt><dd>Type /usage in Claude Code, or /status in Codex, for the account you are signed in to. Each account has its own day and hour, so Comux puts the resets of all of them for the next seven days in one calendar.</dd></div>
+<div class="rv"><dt>Does Comux send my data anywhere?</dt><dd>There is no Comux account, server or telemetry. The app uses the logins and keys on your Mac and asks each provider for its own figures. The optional iPhone notifications are off until you set them up.</dd></div>
+<div class="rv alt"><dt>Is this the only app called Comux?</dt><dd>No. This one is the open-source quota app at comux.app, by Benjamin Belaga, started from ClaudeBar’s code. It is not Comux UK (television), cmux (a terminal) or the Codex menu bar app of the same name.</dd></div>
+</dl>
 </div></section>
 
 <section id="get" class="alt final" aria-labelledby="get-h"><div class="wrap">
