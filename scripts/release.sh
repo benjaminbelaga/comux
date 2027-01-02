@@ -17,7 +17,7 @@
 #   --denylist FILE        one extended regular expression per line that must not
 #                          appear in the app (or COMUX_DENYLIST; default
 #                          ~/.config/comux/publish-denylist); keep it out of git
-#   --app PATH             package this Comux.app instead of building one
+#   --app PATH             package this Comux.app instead of building the last commit
 #   --unsigned             ad hoc signature, no notarization; for a local DMG,
 #                          never publishable
 #   --archs "LIST"         default "arm64 x86_64"
@@ -175,15 +175,21 @@ PLAN
 
 build_app() {
   step "build (unsigned, $ARCHS)"
+  # Some packages keep the path of their sources in the binary. Build the commit
+  # in a neutral folder, so the app says nothing about the machine it came from.
+  local link real proj sha src
+  sha="$(git rev-parse HEAD)"
+  src="$(mktemp -d /private/tmp/comux-build.XXXXXX)"
+  git archive HEAD | tar -x -C "$src"
+  cd "$src"
   tuist install
   # A shared package cache may leave symlinked checkouts, which break the
   # relative paths of the generated projects.
-  local link src proj
   for link in Tuist/.build/checkouts/*; do
     [ -L "$link" ] || continue
-    src="$(cd "$link" && pwd -P)"
+    real="$(cd "$link" && pwd -P)"
     unlink "${link:?}"
-    cp -Rc "$src" "$link"
+    cp -Rc "$real" "$link"
   done
   tuist generate --no-open
   ./scripts/fix-swiftterm-metal.sh
@@ -192,17 +198,15 @@ build_app() {
     [ -d "$proj" ] || continue
     sed -i '' 's/MACOSX_DEPLOYMENT_TARGET = 1[0-3]\.[0-9]*/MACOSX_DEPLOYMENT_TARGET = 14.0/g' "$proj/project.pbxproj"
   done
-  # The prefix maps keep the folder of this checkout out of the binary.
   xcodebuild archive -workspace "$APP_NAME.xcworkspace" -scheme "$SCHEME" -configuration Release \
     -archivePath "$OUT/$APP_NAME.xcarchive" -destination 'generic/platform=macOS' \
-    -derivedDataPath "$OUT/dd" -skipMacroValidation SWIFT_ENABLE_EXPLICIT_MODULES=NO \
-    MODULE_CACHE_DIR="$OUT/module-cache" ARCHS="$ARCHS" ONLY_ACTIVE_ARCH=NO \
+    -derivedDataPath "$src/dd" -skipMacroValidation SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+    MODULE_CACHE_DIR="$src/module-cache" ARCHS="$ARCHS" ONLY_ACTIVE_ARCH=NO \
     ENABLE_DEBUG_DYLIB=NO DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=debugging \
-    OTHER_SWIFT_FLAGS="\$(inherited) -file-prefix-map $ROOT=/comux" \
-    OTHER_CFLAGS="\$(inherited) -ffile-prefix-map=$ROOT=/comux" \
-    OTHER_CPLUSPLUSFLAGS="\$(inherited) -ffile-prefix-map=$ROOT=/comux" \
-    COMUX_GIT_SHA="$(git rev-parse HEAD)" COMUX_BUILD_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)" COMUX_GIT_DIRTY=false \
+    COMUX_GIT_SHA="$sha" COMUX_BUILD_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)" COMUX_GIT_DIRTY=false \
     CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+  cd "$ROOT"
+  rm -rf "${src:?}"
   ditto "$OUT/$APP_NAME.xcarchive/Products/Applications/$APP_NAME.app" "$APP"
 }
 
