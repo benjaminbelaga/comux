@@ -12,8 +12,10 @@
 set -euo pipefail
 
 # app-icon.png is the address of the first icon: search engines still ask for it.
-SITE=(index.html CNAME appcast.xml robots.txt sitemap.xml favicon.ico app-icon.png assets)
+SITE=(index.html CNAME appcast.xml robots.txt sitemap.xml favicon.ico app-icon.png assets cb7bffe2e5ac59fb52941f67c6a4eda2.txt)
 REF=origin/main APPCAST='' DRY_RUN=0
+# The one 32-hex .txt file in SITE is the IndexNow key; it is read from its name.
+INDEXNOW_KEY_FILE="$(printf '%s\n' "${SITE[@]}" | grep -E '^[0-9a-f]{32}\.txt$' | head -n 1 || true)"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -58,3 +60,8 @@ export GIT_AUTHOR_EMAIL="$EMAIL" GIT_COMMITTER_EMAIL="$EMAIL"
 NEW="$(git commit-tree "$TREE" ${PARENT:+-p "$PARENT"} -m "site: publish $(git rev-parse --short "$COMMIT")")"
 git push origin "$NEW:refs/heads/gh-pages"
 echo "published $NEW (from $COMMIT)"
+# Tell IndexNow the home page changed. A failed call is printed and never fails the publish.
+if [ -n "$INDEXNOW_KEY_FILE" ]; then
+  curl -fsS -m 10 -o /dev/null "https://api.indexnow.org/indexnow?url=https://comux.app/&key=${INDEXNOW_KEY_FILE%.txt}" \
+    || echo "IndexNow notification failed; the site is published" >&2
+fi

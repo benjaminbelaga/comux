@@ -175,3 +175,13 @@ footer p+p{margin-top:8px}
   .cards{grid-template-columns:1fr}
   .cards li{padding:22px}
 }
+
+.qa{display:grid;grid-template-columns:1fr;border-top:1px solid var(--rule)}
+.qa>div{padding:26px 24px;border-bottom:1px solid var(--rule)}
+.qa>div.alt{background:var(--band)}
+.qa dt{font-size:20px}
+.qa dd{font-size:17px;margin-top:8px}
+@media (min-width:1024px){
+  .qa{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column}
+  .qa>div:nth-child(n+4){border-left:1px solid var(--rule)}
+}

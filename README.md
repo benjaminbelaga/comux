@@ -1,7 +1,8 @@
 # Comux
 
-Comux is a free, open-source macOS menu bar app that shows how much quota is left
-on your AI coding plans, for each of your accounts, and when it resets.
+Comux is a free, open-source macOS menu bar app that shows the quota left on
+Claude Code, Codex, Gemini and your other AI coding plans, for each account, and
+when it resets.
 
 ```bash
 brew install benjaminbelaga/tap/comux
@@ -68,7 +69,8 @@ pass the unit tests but have not been tried with a live account: tell us how it 
 Claude, Codex, OpenCode Go, Command Code and Ollama Cloud take more than one account.
 Add work, personal or client logins in **Settings > Providers**. Each keeps its own
 limits and reset times. Choosing which account Comux shows does not change the
-login your terminal uses.
+login your terminal uses. A Claude Code login added this way is read from its own
+directory, set with `CLAUDE_CONFIG_DIR`, and a Codex login from its own home, set with `CODEX_HOME`.
 
 ## Update
 
