@@ -11,7 +11,8 @@
 # Undo: git push --force-with-lease origin <previous gh-pages commit>:gh-pages
 set -euo pipefail
 
-SITE=(index.html CNAME appcast.xml robots.txt sitemap.xml assets)
+# app-icon.png is the address of the first icon: search engines still ask for it.
+SITE=(index.html CNAME appcast.xml robots.txt sitemap.xml favicon.ico app-icon.png assets)
 REF=origin/main APPCAST='' DRY_RUN=0
 
 while [ $# -gt 0 ]; do
