@@ -45,6 +45,7 @@ struct AccountDiscoveryServiceTests {
         private var entryCount = 0
         private var entryWaiters: [CheckedContinuation<Void, Never>] = []
         private var parked: [CheckedContinuation<String?, Never>] = []
+        private var isReleased = false
 
         func authenticatedEmail(
             forProvider providerId: String, profilePath: String
@@ -52,6 +53,8 @@ struct AccountDiscoveryServiceTests {
             entryCount += 1
             for w in entryWaiters { w.resume() }
             entryWaiters.removeAll()
+            // A call that enters after the release must not park: nobody would wake it.
+            if isReleased { return nil }
             return await withCheckedContinuation { c in
                 parked.append(c)
             }
@@ -67,6 +70,7 @@ struct AccountDiscoveryServiceTests {
 
         /// Lets every parked call return `nil` so cancellation can propagate.
         func releaseAll() {
+            isReleased = true
             for c in parked { c.resume(returning: nil) }
             parked.removeAll()
         }

@@ -199,9 +199,8 @@ public struct InteractiveRunner: Sendable {
 
     /// Finds the full path to a CLI tool.
     private func findExecutable(_ binary: String) throws -> String {
-        if FileManager.default.isExecutableFile(atPath: binary) {
-            return binary
-        }
+        // `which` accepts an explicit path. A bare name is never looked up in the
+        // current folder: a folder called "claude" there would pass for the tool.
         if let found = BinaryLocator.which(binary) {
             return found
         }
