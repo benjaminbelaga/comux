@@ -51,12 +51,27 @@ public struct ClaudeCLIAccountStatusValidator: ClaudeAccountStatusValidating {
                 autoResponses: [:]
               ),
               result.exitCode == 0,
-              let data = result.output.data(using: .utf8),
-              let account = try? JSONDecoder().decode(ClaudeAuthenticatedAccount.self, from: data),
+              let account = Self.account(in: result.output),
               account.loggedIn else {
             return nil
         }
         return account
+    }
+
+    /// The answer as printed on a terminal: a shell or the CLI may write a warning
+    /// before or after it, and that must not hide the account.
+    static func account(in output: String) -> ClaudeAuthenticatedAccount? {
+        guard let end = output.lastIndex(of: "}") else { return nil }
+        var start = output.firstIndex(of: "{")
+        while let from = start, from < end {
+            if let account = try? JSONDecoder().decode(
+                ClaudeAuthenticatedAccount.self, from: Data(output[from...end].utf8)
+            ) {
+                return account
+            }
+            start = output[output.index(after: from)...].firstIndex(of: "{")
+        }
+        return nil
     }
 }
 
